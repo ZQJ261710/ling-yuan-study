@@ -380,7 +380,7 @@ export default function SunlitStudyHero({
                         aria-label="摸摸零源的头顶大呆毛"
                         className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 focus:outline-none"
                       >
-                        <span className="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-paper-light bg-nebula-bright/85 text-paper-light shadow-md transition-transform duration-200 group-hover:scale-110">
+                        <span className="relative flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border-2 border-paper-light bg-nebula-bright/85 text-paper-light shadow-md transition-transform duration-200 group-hover:scale-110">
                           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-highlight-lavender opacity-45" />
                           <Sparkles className="relative h-3.5 w-3.5" />
                         </span>
@@ -400,7 +400,7 @@ export default function SunlitStudyHero({
                         aria-label="揭开深蓝天鹅绒珍珠发夹下的秘密小纸条"
                         className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 focus:outline-none"
                       >
-                        <span className="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-paper-light bg-cardigan/90 text-paper-base shadow-md transition-transform duration-200 group-hover:scale-110">
+                        <span className="relative flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border-2 border-paper-light bg-cardigan/90 text-paper-base shadow-md transition-transform duration-200 group-hover:scale-110">
                           <MailOpen className="h-3.5 w-3.5" />
                         </span>
                         <span className="pointer-events-none absolute left-1/2 top-full mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-full border border-paper-edge bg-paper-light/95 px-2.5 py-0.5 text-[11px] font-medium text-cardigan opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
@@ -419,7 +419,7 @@ export default function SunlitStudyHero({
                         aria-label="抱抱米白色垂耳兔布偶"
                         className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 focus:outline-none"
                       >
-                        <span className="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-paper-light bg-blush text-cardigan shadow-md transition-transform duration-200 group-hover:scale-110">
+                        <span className="relative flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border-2 border-paper-light bg-blush text-cardigan shadow-md transition-transform duration-200 group-hover:scale-110">
                           <Heart className="h-3.5 w-3.5 fill-paper-light/70" />
                         </span>
                         <span className="pointer-events-none absolute left-1/2 top-full mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-full border border-paper-edge bg-paper-light/95 px-2.5 py-0.5 text-[11px] font-medium text-cardigan opacity-0 shadow-sm transition-opacity group-hover:opacity-100">

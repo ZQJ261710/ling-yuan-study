@@ -228,7 +228,7 @@ export default function CommissionJournal() {
                     <img
                       src={SITE_META.fullbodyRef}
                       alt="零源全身穿搭参考立绘"
-                      className="aspect-[3/2] sm:aspect-[2/3] sm:h-[138px] w-full rounded-lg object-cover object-top"
+                      className="aspect-[3/2] sm:h-[138px] w-full rounded-lg object-contain bg-paper-warm"
                     />
                     <span className="mt-1.5 flex items-center justify-between px-1 text-[11px] font-medium text-cardigan-soft">
                       <span>全身比例参考</span>
