@@ -1,0 +1,229 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --study-bg: #FEFCE8;
+  --study-surface: #FFFDF5;
+  --study-warm: #F7F3E3;
+  --study-border: #E8DEC7;
+  --study-ink: #1E293B;
+  --study-ink-soft: #28354B;
+  --study-accent: #6D28D9;
+  --study-accent-bright: #A855F7;
+  --study-sky: #93C5FD;
+  --study-lavender: #C4B5FD;
+  --study-blush: #FDA4AF;
+  --study-shadow-rgb: 92, 68, 42;
+  --sun-beam-primary: rgba(253, 224, 155, 0.32);
+  --sun-beam-secondary: rgba(147, 197, 253, 0.14);
+  --lamp-vignette: rgba(180, 146, 98, 0.08);
+}
+
+[data-time-of-day='dusk'] {
+  --study-bg: #FDF5E4;
+  --study-surface: #FFFBF0;
+  --study-warm: #F5E8D2;
+  --study-border: #E5D1B4;
+  --sun-beam-primary: rgba(251, 178, 126, 0.34);
+  --sun-beam-secondary: rgba(196, 181, 253, 0.22);
+  --lamp-vignette: rgba(168, 108, 72, 0.12);
+}
+
+[data-time-of-day='night'] {
+  --study-bg: #EFE7D3;
+  --study-surface: #FAF4E4;
+  --study-warm: #E6DCC2;
+  --study-border: #D5C5A3;
+  --sun-beam-primary: rgba(249, 206, 118, 0.38);
+  --sun-beam-secondary: rgba(196, 181, 253, 0.14);
+  --lamp-vignette: rgba(102, 76, 46, 0.18);
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  color: var(--study-ink);
+  background-color: var(--study-bg);
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--study-bg);
+  background-image:
+    radial-gradient(ellipse 68% 46% at 18% 6%, var(--sun-beam-primary), transparent 72%),
+    radial-gradient(ellipse 52% 42% at 86% 14%, var(--sun-beam-secondary), transparent 70%),
+    radial-gradient(ellipse 90% 80% at 50% 100%, var(--lamp-vignette), transparent 75%);
+  transition: background-color 600ms ease, color 400ms ease;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Subtle handmade watercolor paper fiber texture (zero sci-fi grid or neon) */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+}
+
+.study-card {
+  background-color: var(--study-surface);
+  border: 1px solid var(--study-border);
+  box-shadow:
+    0 10px 28px -8px rgba(var(--study-shadow-rgb), 0.12),
+    0 2px 6px -1px rgba(var(--study-shadow-rgb), 0.06);
+}
+
+.study-card-warm {
+  background-color: var(--study-warm);
+  border: 1px solid var(--study-border);
+  box-shadow:
+    0 8px 22px -8px rgba(var(--study-shadow-rgb), 0.1),
+    0 1px 4px rgba(var(--study-shadow-rgb), 0.05);
+}
+
+/* Open sketchbook / hardcover journal center crease */
+.journal-spread {
+  background-color: var(--study-surface);
+  border: 1px solid var(--study-border);
+  box-shadow:
+    0 20px 44px -14px rgba(var(--study-shadow-rgb), 0.2),
+    0 4px 12px -2px rgba(var(--study-shadow-rgb), 0.08),
+    inset 0 0 0 6px rgba(247, 243, 227, 0.7);
+}
+
+@media (min-width: 1024px) {
+  .journal-spine {
+    background: linear-gradient(
+      90deg,
+      rgba(138, 108, 76, 0) 0%,
+      rgba(138, 108, 76, 0.09) 46%,
+      rgba(112, 84, 56, 0.16) 50%,
+      rgba(138, 108, 76, 0.09) 54%,
+      rgba(138, 108, 76, 0) 100%
+    );
+  }
+}
+
+/* Ruled notebook lines for the Honor Student study desk */
+.notebook-lines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 31px,
+    rgba(168, 144, 114, 0.18) 31px,
+    rgba(168, 144, 114, 0.18) 32px
+  );
+  background-position-y: 8px;
+}
+
+/* Soft stationery graph paper */
+.stationery-grid {
+  background-image:
+    linear-gradient(to right, rgba(147, 197, 253, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(147, 197, 253, 0.16) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Decorative washi tape strips */
+.washi-tape {
+  position: relative;
+  backdrop-filter: blur(1px);
+  box-shadow: 0 2px 5px rgba(92, 68, 42, 0.12);
+}
+
+.washi-tape::before,
+.washi-tape::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background-size: 6px 8px;
+}
+
+.washi-sky {
+  background: linear-gradient(
+    90deg,
+    rgba(147, 197, 253, 0.56),
+    rgba(191, 219, 254, 0.62),
+    rgba(147, 197, 253, 0.54)
+  );
+  border-top: 1px dashed rgba(30, 41, 59, 0.1);
+  border-bottom: 1px dashed rgba(30, 41, 59, 0.1);
+}
+
+.washi-lavender {
+  background: linear-gradient(
+    90deg,
+    rgba(196, 181, 253, 0.56),
+    rgba(221, 214, 254, 0.66),
+    rgba(196, 181, 253, 0.54)
+  );
+  border-top: 1px dashed rgba(109, 40, 217, 0.12);
+  border-bottom: 1px dashed rgba(109, 40, 217, 0.12);
+}
+
+.washi-blush {
+  background: linear-gradient(
+    90deg,
+    rgba(253, 164, 175, 0.52),
+    rgba(254, 205, 211, 0.64),
+    rgba(253, 164, 175, 0.52)
+  );
+  border-top: 1px dashed rgba(159, 18, 57, 0.1);
+  border-bottom: 1px dashed rgba(159, 18, 57, 0.1);
+}
+
+.washi-cream {
+  background: linear-gradient(
+    90deg,
+    rgba(234, 224, 200, 0.72),
+    rgba(247, 243, 227, 0.85),
+    rgba(234, 224, 200, 0.72)
+  );
+  border-top: 1px dashed rgba(112, 84, 56, 0.16);
+  border-bottom: 1px dashed rgba(112, 84, 56, 0.16);
+}
+
+/* Warm watercolor swatch edge */
+.watercolor-swatch {
+  border-radius: 14px 22px 18px 24px / 18px 14px 22px 16px;
+}
+
+/* Subtle diagonal window sunlight overlay */
+.sunbeam-overlay {
+  background: linear-gradient(
+    122deg,
+    rgba(255, 247, 214, 0.34) 0%,
+    rgba(255, 247, 214, 0.08) 28%,
+    transparent 45%,
+    rgba(255, 244, 206, 0.22) 56%,
+    transparent 74%
+  );
+}
+
+/* Warm desk lamp glow for night mode */
+.lamp-glow-overlay {
+  background: radial-gradient(
+    circle at 78% 12%,
+    rgba(255, 220, 140, 0.32) 0%,
+    rgba(252, 204, 120, 0.12) 38%,
+    transparent 70%
+  );
+}
+
+/* Custom warm scrollbar */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: var(--study-warm);
+}
+::-webkit-scrollbar-thumb {
+  background: #D4C4A8;
+  border-radius: 999px;
+  border: 2px solid var(--study-warm);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B9A483;
+}
