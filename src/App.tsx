@@ -3,6 +3,10 @@ import StudyHeader from './components/StudyHeader';
 import SunlitStudyHero from './components/SunlitStudyHero';
 import ModeBookmarkSwitcher from './components/ModeBookmarkSwitcher';
 import HonorStudentDesk from './components/HonorStudentDesk';
+import CommissionJournal from './components/CommissionJournal';
+import PolaroidGallery from './components/PolaroidGallery';
+import StudyDiary from './components/StudyDiary';
+import StudyFooter from './components/StudyFooter';
 import type { StudyMode, TimeOfDay } from './data/lingyuanData';
 
 function detectLocalTimeOfDay(): TimeOfDay {
@@ -56,7 +60,11 @@ export default function App() {
           modeSwitcherSlot={<ModeBookmarkSwitcher mode={mode} onChange={setMode} />}
         />
         <HonorStudentDesk mode={mode} onSwitchMode={setMode} />
+        <CommissionJournal />
+        <PolaroidGallery />
+        <StudyDiary />
       </main>
+      <StudyFooter timeOfDay={timeOfDay} />
     </div>
   );
 }
