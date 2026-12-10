@@ -1,19 +1,58 @@
-import { SITE_META } from './data/lingyuanData';
+import { useEffect, useState } from 'react';
+import StudyHeader from './components/StudyHeader';
+import SunlitStudyHero from './components/SunlitStudyHero';
+import type { StudyMode, TimeOfDay } from './data/lingyuanData';
+
+function detectLocalTimeOfDay(): TimeOfDay {
+  const hour = new Date().getHours();
+  if (hour >= 6 && hour < 17) return 'day';
+  if (hour >= 17 && hour < 20) return 'dusk';
+  return 'night';
+}
 
 export default function App() {
+  const [mode] = useState<StudyMode>('companion');
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(() => detectLocalTimeOfDay());
+  const [isManualTime, setIsManualTime] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-time-of-day', timeOfDay);
+  }, [timeOfDay]);
+
+  useEffect(() => {
+    if (isManualTime) return;
+    const interval = window.setInterval(() => {
+      setTimeOfDay(detectLocalTimeOfDay());
+    }, 60_000);
+    return () => window.clearInterval(interval);
+  }, [isManualTime]);
+
+  const handleSelectTime = (next: TimeOfDay) => {
+    setIsManualTime(true);
+    setTimeOfDay(next);
+  };
+
+  const handleResetAutoTime = () => {
+    setIsManualTime(false);
+    setTimeOfDay(detectLocalTimeOfDay());
+  };
+
   return (
-    <div className="min-h-screen paper-grain px-6 py-16 flex items-center justify-center">
-      <div className="study-card max-w-xl w-full rounded-book p-8 text-center space-y-4">
-        <img
-          src={SITE_META.avatarMain}
-          alt={SITE_META.name}
-          className="w-24 h-24 rounded-full mx-auto object-cover border-2 border-paper-edge shadow-paper"
+    <div className="min-h-screen paper-grain text-cardigan">
+      <StudyHeader
+        mode={mode}
+        timeOfDay={timeOfDay}
+        isManualTime={isManualTime}
+        onSelectTime={handleSelectTime}
+        onResetAutoTime={handleResetAutoTime}
+      />
+      <main>
+        <SunlitStudyHero
+          mode={mode}
+          timeOfDay={timeOfDay}
+          isManualTime={isManualTime}
         />
-        <h1 className="font-serif text-3xl font-bold text-cardigan">
-          {SITE_META.name}的暖阳书房
-        </h1>
-        <p className="text-cardigan-soft text-sm">{SITE_META.tagline}</p>
-      </div>
+      </main>
     </div>
   );
 }
