@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import StudyHeader from './components/StudyHeader';
 import SunlitStudyHero from './components/SunlitStudyHero';
+import ModeBookmarkSwitcher from './components/ModeBookmarkSwitcher';
+import HonorStudentDesk from './components/HonorStudentDesk';
 import type { StudyMode, TimeOfDay } from './data/lingyuanData';
 
 function detectLocalTimeOfDay(): TimeOfDay {
@@ -11,7 +13,7 @@ function detectLocalTimeOfDay(): TimeOfDay {
 }
 
 export default function App() {
-  const [mode] = useState<StudyMode>('companion');
+  const [mode, setMode] = useState<StudyMode>('companion');
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(() => detectLocalTimeOfDay());
   const [isManualTime, setIsManualTime] = useState(false);
 
@@ -51,7 +53,9 @@ export default function App() {
           mode={mode}
           timeOfDay={timeOfDay}
           isManualTime={isManualTime}
+          modeSwitcherSlot={<ModeBookmarkSwitcher mode={mode} onChange={setMode} />}
         />
+        <HonorStudentDesk mode={mode} onSwitchMode={setMode} />
       </main>
     </div>
   );
