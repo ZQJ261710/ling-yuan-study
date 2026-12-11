@@ -317,11 +317,14 @@ export default function StudyHomeSpread({
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 pt-3 sm:grid-cols-2 sm:gap-0 lg:pt-4">
           {/* Bottom-Left: 源源的每日一题 (Folded Corner Mini Quiz Card) */}
           <div className="flex min-h-0 flex-col sm:border-r sm:border-ink/15 sm:pr-4">
-            <div className="folded-quiz-card flex h-full min-h-0 flex-col justify-between p-3">
-              <div className="min-h-0 space-y-1.5">
+            <div className="folded-quiz-card flex h-full min-h-0 flex-col justify-between gap-2 p-3">
+              <div className="min-h-0 space-y-2">
                 <div className="flex items-baseline justify-between gap-2 pr-3">
                   <span className="font-serif text-xs font-semibold tracking-[0.12em] text-ink">
                     源源的每日一题
+                    <span className="ml-1.5 font-sans text-[10px] font-normal text-ink-muted">
+                      {quiz.category}
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -332,38 +335,46 @@ export default function StudyHomeSpread({
                   </button>
                 </div>
 
-                <p className="text-[11px] leading-[1.55] text-ink-soft lg:text-xs">
+                <p className="text-[11px] leading-[1.6] text-ink-soft lg:text-xs">
                   {quiz.question}
                 </p>
+
+                <div className="space-y-1.5 pt-1">
+                  {quiz.options.map((opt, idx) => {
+                    const chosen = selectedOption === idx;
+                    const rightChoice = isAnswered && idx === quiz.correctIndex;
+                    const wrongChoice = isAnswered && chosen && !isCorrect;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        disabled={isAnswered}
+                        onClick={() => handleQuizChoice(idx)}
+                        className={`block w-full truncate border px-2.5 py-1 text-left text-[11px] transition-colors focus:outline-none ${
+                          rightChoice
+                            ? 'border-nebula-deep bg-nebula-wash/90 font-medium text-nebula-deep'
+                            : wrongChoice
+                              ? 'border-blush bg-blush-wash text-rose-800 line-through'
+                              : isAnswered
+                                ? 'border-ink/10 text-ink-faint'
+                                : 'border-ink/20 bg-paper-base/60 text-ink-soft hover:border-ink/45 hover:bg-paper-warm hover:text-ink'
+                        }`}
+                        title={opt}
+                      >
+                        {String.fromCharCode(65 + idx)}. {opt}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="mt-2 space-y-1">
-                {quiz.options.map((opt, idx) => {
-                  const chosen = selectedOption === idx;
-                  const rightChoice = isAnswered && idx === quiz.correctIndex;
-                  const wrongChoice = isAnswered && chosen && !isCorrect;
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={isAnswered}
-                      onClick={() => handleQuizChoice(idx)}
-                      className={`block w-full truncate border px-2 py-1 text-left text-[11px] transition-colors focus:outline-none ${
-                        rightChoice
-                          ? 'border-nebula-deep bg-nebula-wash/90 font-medium text-nebula-deep'
-                          : wrongChoice
-                            ? 'border-blush bg-blush-wash text-rose-800 line-through'
-                            : isAnswered
-                              ? 'border-ink/10 text-ink-faint'
-                              : 'border-ink/20 bg-paper-base/60 text-ink-soft hover:border-ink/45 hover:bg-paper-warm hover:text-ink'
-                      }`}
-                      title={opt}
-                    >
-                      {String.fromCharCode(65 + idx)}. {opt}
-                    </button>
-                  );
-                })}
-              </div>
+              <p className="text-[10px] tracking-[0.06em] text-ink-faint">
+                {isAnswered
+                  ? isCorrect
+                    ? '答对啦 · 可点击右上「换一题」继续挑战'
+                    : '解析已写在上方对话栏 · 可「换一题」再试'
+                  : '点选一项，看看源源的回应与解析'}
+              </p>
             </div>
           </div>
 

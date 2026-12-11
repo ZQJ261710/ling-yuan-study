@@ -6,8 +6,11 @@ export default {
       colors: {
         paper: {
           base: '#FEFCE8',
+          ground: '#FEFCE8',
           light: '#FFFDF5',
+          sheet: '#FFFDF5',
           warm: '#F7F3E3',
+          edge: '#E9E0C9',
           tint: '#F1EAD6',
           line: '#DDD2B8',
         },

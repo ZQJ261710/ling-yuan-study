@@ -35,7 +35,7 @@ export default function HardcoverBookShell({
   children,
 }: HardcoverBookShellProps) {
   return (
-    <div className="walnut-desk relative flex min-h-dvh w-screen items-center justify-center p-2 sm:p-4 md:h-dvh md:overflow-hidden md:p-6 lg:p-8">
+    <div className="walnut-desk relative flex min-h-dvh w-full overflow-x-hidden items-center justify-center p-2 sm:p-4 md:h-dvh md:overflow-hidden md:p-6 lg:p-8">
       {/* Centered Physical Hardcover Book (~90% width, ~88% height on desktop, showing dark walnut desk edges) */}
       <div className="relative flex w-full max-w-[1380px] md:h-[88dvh] md:w-[90vw] md:max-h-[880px]">
         {/* Hardcover Navy Cloth Board Frame */}
