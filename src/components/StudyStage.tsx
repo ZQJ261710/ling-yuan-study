@@ -28,7 +28,7 @@ export default function StudyStage({
   const [pureView, setPureView] = useState(false);
 
   return (
-    <main className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-hidden px-4 py-3 sm:px-10 sm:py-5 md:pr-16">
+    <main className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-hidden px-4 pb-8 pt-3 sm:px-10 sm:pb-9 sm:pt-5 md:pr-16">
       {/* Centered Museum-Mat Double Hairline Frame (preserves full 1128x1152 portrait, never crops head/ahoge) */}
       <div className="relative flex h-full max-h-full w-full items-center justify-center">
         <motion.div
@@ -105,7 +105,7 @@ export default function StudyStage({
               type="button"
               onClick={() => setPureView((v) => !v)}
               title={pureView ? '恢复画面互动锚点' : '隐藏画面锚点，纯净观赏立绘'}
-              className={`absolute -bottom-6 right-0 font-serif text-[11px] tracking-[0.14em] transition-colors focus:outline-none ${
+              className={`absolute -bottom-5 right-0 font-serif text-[11px] leading-none tracking-[0.14em] transition-colors focus:outline-none ${
                 pureView ? 'text-nebula-deep' : 'text-ink-muted/75 hover:text-ink'
               }`}
             >
