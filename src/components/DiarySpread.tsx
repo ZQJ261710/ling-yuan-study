@@ -141,17 +141,17 @@ export default function DiarySpread({ dadNotes, onDeleteDadNote }: DiarySpreadPr
           </div>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="flex flex-1 flex-col md:min-h-0 md:flex-row">
           <section
             aria-label="碎碎念左页"
-            className="paper-scroll ruled-sheet min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-2 md:h-full md:w-1/2 md:px-7 md:pr-9 lg:px-9 lg:pr-11"
+            className="paper-scroll ruled-sheet px-5 py-2 md:h-full md:min-h-0 md:w-1/2 md:flex-none md:overflow-y-auto md:px-7 md:pb-8 md:pr-9 lg:px-9 lg:pr-11"
           >
             {leftItems.map(renderItem)}
           </section>
 
           <section
             aria-label="碎碎念右页"
-            className="paper-scroll ruled-sheet min-h-0 flex-1 overflow-y-auto border-t border-ink/15 px-5 pb-8 pt-2 md:h-full md:w-1/2 md:border-t-0 md:px-7 md:pl-9 lg:px-9 lg:pl-11"
+            className="paper-scroll ruled-sheet border-t border-ink/15 px-5 pb-8 pt-2 md:h-full md:min-h-0 md:w-1/2 md:flex-none md:overflow-y-auto md:border-t-0 md:px-7 md:pl-9 lg:px-9 lg:pl-11"
           >
             {rightItems.length > 0 ? (
               rightItems.map(renderItem)

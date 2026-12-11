@@ -61,11 +61,11 @@ export default function CommissionSpread() {
   };
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
+    <div className="relative flex flex-1 flex-col md:min-h-0 md:flex-row">
       {/* LEFT PAGE: High-Res Turnaround Sheet (Zoomable) + Proportions & Appearance Details */}
       <section
         aria-label="角色三视图与外观设定"
-        className="paper-scroll flex min-h-0 flex-1 flex-col justify-between overflow-y-auto p-4 md:h-full md:w-1/2 md:p-6 md:pr-8 lg:p-7 lg:pr-10"
+        className="paper-scroll flex flex-col justify-between p-4 md:h-full md:min-h-0 md:w-1/2 md:flex-none md:overflow-y-auto md:p-6 md:pr-8 lg:p-7 lg:pr-10"
       >
         <div>
           <div className="flex items-baseline justify-between border-b border-ink/20 pb-2">
@@ -129,7 +129,7 @@ export default function CommissionSpread() {
       {/* RIGHT PAGE: 5 Watercolor Color Swatches + Avoid Sticky Note + Copy Full System Prompt */}
       <section
         aria-label="一键吸色卡与避雷便签"
-        className="paper-scroll flex min-h-0 flex-1 flex-col justify-between overflow-y-auto border-t border-ink/15 p-4 md:h-full md:w-1/2 md:border-t-0 md:p-6 md:pl-8 lg:p-7 lg:pl-10"
+        className="paper-scroll flex flex-col justify-between border-t border-ink/15 p-4 pb-6 md:h-full md:min-h-0 md:w-1/2 md:flex-none md:overflow-y-auto md:border-t-0 md:p-6 md:pl-8 lg:p-7 lg:pl-10"
       >
         <div className="space-y-3">
           <div className="flex items-baseline justify-between border-b border-ink/20 pb-2">

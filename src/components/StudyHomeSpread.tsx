@@ -103,14 +103,14 @@ export default function StudyHomeSpread({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+    <div className="flex flex-1 flex-col md:min-h-0 md:flex-row">
       {/* LEFT PAGE: Card-Stock Mounted 4:5 Study Plate */}
       <section
         aria-label="暖阳书房画片展区"
-        className="relative flex min-h-[340px] flex-1 items-center justify-center p-4 md:h-full md:min-h-0 md:w-1/2 md:p-5 md:pr-8 lg:p-7 lg:pr-10"
+        className="relative flex items-center justify-center p-4 md:h-full md:min-h-0 md:w-1/2 md:flex-none md:p-5 md:pr-8 lg:p-7 lg:pr-10"
       >
         <div
-          className="study-stage plate-mat flex h-full max-h-[560px] max-w-full flex-col p-2.5 sm:p-3 lg:max-h-[680px] lg:p-3.5"
+          className="study-stage plate-mat flex w-full max-w-[360px] flex-col p-2.5 sm:max-w-[400px] sm:p-3 md:h-full md:w-auto md:max-h-[560px] md:max-w-full lg:max-h-[680px] lg:p-3.5"
           style={{ aspectRatio: '1122 / 1468' }}
         >
           {/* Inner 4:5 Artwork Plate */}
@@ -198,7 +198,7 @@ export default function StudyHomeSpread({
       {/* RIGHT PAGE: Three Distinct Companion Sections Separated by 1px Ink Rules */}
       <section
         aria-label="书房陪伴互动页"
-        className="flex min-h-0 flex-1 flex-col justify-between border-t border-ink/15 p-4 md:h-full md:w-1/2 md:border-t-0 md:p-5 md:pl-8 lg:p-7 lg:pl-10"
+        className="flex flex-col gap-4 border-t border-ink/15 p-4 pb-6 md:h-full md:min-h-0 md:w-1/2 md:flex-none md:justify-between md:gap-0 md:border-t-0 md:p-5 md:pl-8 lg:p-7 lg:pl-10"
       >
         {/* ZONE 1 (Top): Editorial Masthead + Real-Time Routine + Ambient Audio Switch */}
         <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-ink/20 pb-3">
@@ -314,11 +314,11 @@ export default function StudyHomeSpread({
         </div>
 
         {/* ZONE 3 (Bottom): Fine Vertical Split — Daily Quiz (Left) & Leave a Note for Study (Right) */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 pt-3 sm:grid-cols-2 sm:gap-0 lg:pt-4">
+        <div className="flex flex-col gap-5 pt-1 sm:grid sm:grid-cols-2 sm:gap-0 md:min-h-0 md:flex-1 md:pt-3 lg:pt-4">
           {/* Bottom-Left: 源源的每日一题 (Folded Corner Mini Quiz Card) */}
-          <div className="flex min-h-0 flex-col sm:border-r sm:border-ink/15 sm:pr-4">
-            <div className="folded-quiz-card flex h-full min-h-0 flex-col justify-between gap-2 p-3">
-              <div className="min-h-0 space-y-2">
+          <div className="flex flex-col sm:border-r sm:border-ink/15 sm:pr-4 md:min-h-0">
+            <div className="folded-quiz-card flex flex-col justify-between gap-2.5 p-3 md:h-full md:min-h-0">
+              <div className="space-y-2 md:min-h-0">
                 <div className="flex items-baseline justify-between gap-2 pr-3">
                   <span className="font-serif text-xs font-semibold tracking-[0.12em] text-ink">
                     源源的每日一题
@@ -379,7 +379,7 @@ export default function StudyHomeSpread({
           </div>
 
           {/* Bottom-Right: 给书房留一张纸条 (Ruled Input + Ink Stamp Deliver -> Synced to 碎碎念) */}
-          <div className="flex min-h-0 flex-col justify-between sm:pl-4">
+          <div className="flex flex-col justify-between gap-3 sm:pl-4 md:min-h-0 md:gap-0">
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="font-serif text-xs font-semibold tracking-[0.12em] text-ink">

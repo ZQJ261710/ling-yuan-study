@@ -69,13 +69,13 @@ export default function HardcoverBookShell({
   }, [activeSpread, prefersReducedMotion]);
 
   return (
-    <div className="walnut-desk relative flex min-h-dvh w-full overflow-x-hidden items-center justify-center p-2 sm:p-4 md:h-dvh md:overflow-hidden md:p-6 lg:p-8">
+    <div className="walnut-desk relative flex min-h-dvh w-full overflow-x-hidden items-start justify-center p-2 sm:p-4 md:h-dvh md:items-center md:overflow-hidden md:p-6 lg:p-8">
       {/* Centered Physical Hardcover Book (~90% width, ~88% height on desktop, showing dark walnut desk edges) */}
       <div className="relative flex w-full max-w-[1380px] md:h-[88dvh] md:w-[90vw] md:max-h-[880px]">
         {/* Hardcover Navy Cloth Board Frame */}
-        <div className="hardcover-board relative flex min-h-0 flex-1 flex-col p-[5px] pb-[9px] sm:p-[7px] sm:pb-[11px] md:px-[10px] md:pb-[13px] md:pt-[7px]">
+        <div className="hardcover-board relative flex flex-1 flex-col p-[5px] pb-[9px] sm:p-[7px] sm:pb-[11px] md:min-h-0 md:px-[10px] md:pb-[13px] md:pt-[7px]">
           {/* Multi-layered Stacked Paper Block */}
-          <div className="paper-block relative flex min-h-0 flex-1 flex-col overflow-hidden border border-ink/25">
+          <div className="paper-block relative flex flex-1 flex-col border border-ink/25 md:min-h-0 md:overflow-hidden">
             {/* Fine Cotton-Paper Fiber Grain inside the open pages */}
             <div
               aria-hidden="true"
@@ -211,7 +211,7 @@ export default function HardcoverBookShell({
             </nav>
 
             {/* Open Book Spread Body with Center 3D Spine & Directional Physical Paper Page-Turn */}
-            <div className="relative flex min-h-0 flex-1 overflow-hidden">
+            <div className="relative flex flex-1 flex-col md:min-h-0 md:flex-row md:overflow-hidden">
               {/* Realistic Center Spine Shadow (Desktop) */}
               <div
                 aria-hidden="true"
@@ -224,7 +224,7 @@ export default function HardcoverBookShell({
                 initial={prefersReducedMotion ? false : { opacity: 0.72 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.28, ease: 'easeOut' }}
-                className="relative z-10 flex min-h-0 flex-1 flex-col md:flex-row"
+                className="relative z-10 flex flex-1 flex-col md:min-h-0 md:flex-row"
               >
                 {children}
               </motion.div>

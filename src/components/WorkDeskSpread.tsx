@@ -145,11 +145,11 @@ export default function WorkDeskSpread() {
     ARCHIVE_TEMPLATES.find((t) => t.id === activeTemplateId) ?? ARCHIVE_TEMPLATES[0];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+    <div className="flex flex-1 flex-col md:min-h-0 md:flex-row">
       {/* LEFT PAGE: Persistent To-Do List + Archive Templates */}
       <section
         aria-label="书桌待办与归档模板"
-        className="flex min-h-0 flex-1 flex-col p-4 md:h-full md:w-1/2 md:p-6 md:pr-8 lg:p-7 lg:pr-10"
+        className="flex flex-col p-4 md:h-full md:min-h-0 md:w-1/2 md:flex-none md:p-6 md:pr-8 lg:p-7 lg:pr-10"
       >
         <div className="flex shrink-0 items-baseline justify-between border-b border-ink/20 pb-2.5">
           <h2 className="font-serif text-base font-semibold tracking-[0.18em] text-ink">
@@ -313,7 +313,7 @@ export default function WorkDeskSpread() {
       {/* RIGHT PAGE: Lightweight Honor-Student Dialogue Notebook (Pre-wired API + Honest Fallback) */}
       <section
         aria-label="小小优等生对话便签框"
-        className="flex min-h-0 flex-1 flex-col border-t border-ink/15 p-4 md:h-full md:w-1/2 md:border-t-0 md:p-6 md:pl-8 lg:p-7 lg:pl-10"
+        className="flex flex-col border-t border-ink/15 p-4 pb-6 md:h-full md:min-h-0 md:w-1/2 md:flex-none md:border-t-0 md:p-6 md:pl-8 lg:p-7 lg:pl-10"
       >
         <div className="flex shrink-0 items-baseline justify-between border-b border-ink/20 pb-2.5">
           <div>

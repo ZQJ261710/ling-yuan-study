@@ -45,11 +45,11 @@ export default function GallerySpread() {
   const stickerCount = GALLERY_WORKS.filter((w) => w.tab === 'stickers').length;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+    <div className="flex flex-1 flex-col md:min-h-0 md:flex-row">
       {/* LEFT PAGE: Exhibition Easel with Warm Mat & Vintage Photo Corners (object-contain, ZERO cropping) */}
       <section
         aria-label="画册主展台"
-        className="flex min-h-[340px] flex-1 flex-col justify-between p-4 md:h-full md:min-h-0 md:w-1/2 md:p-6 md:pr-8 lg:p-7 lg:pr-10"
+        className="flex flex-col justify-between p-4 md:h-full md:min-h-0 md:w-1/2 md:flex-none md:p-6 md:pr-8 lg:p-7 lg:pr-10"
       >
         <div className="flex min-h-0 flex-1 items-center justify-center p-1 sm:p-2">
           <div className="plate-mat relative flex max-h-full max-w-full items-center justify-center p-3 sm:p-4">
@@ -103,10 +103,10 @@ export default function GallerySpread() {
         </div>
       </section>
 
-      {/* RIGHT PAGE: Gallery Index Matrix (internal smooth scroll only) */}
+      {/* RIGHT PAGE: Gallery Index Matrix (internal smooth scroll on desktop, natural flow on mobile) */}
       <section
         aria-label="画册目录索引"
-        className="flex min-h-0 flex-1 flex-col border-t border-ink/15 p-4 md:h-full md:w-1/2 md:border-t-0 md:p-6 md:pl-8 lg:p-7 lg:pl-10"
+        className="flex flex-col border-t border-ink/15 p-4 pb-6 md:h-full md:min-h-0 md:w-1/2 md:flex-none md:border-t-0 md:p-6 md:pl-8 lg:p-7 lg:pl-10"
       >
         {/* Top Tab Switcher: 插画集 / 贴纸本 */}
         <div className="flex shrink-0 items-baseline justify-between border-b border-ink/20 pb-3">

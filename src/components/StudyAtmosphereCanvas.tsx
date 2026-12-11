@@ -93,16 +93,22 @@ function paintLighting(
       [0, '#F7AD6E43'], [0.34, '#F7AD6E32'], [0.64, '#F7AD6E16'], [1, '#F7AD6E00'],
     ], 0.36);
   } else {
-    // The full radial mask extends beyond its ellipse to shade the desk corners evenly.
+    // On desktop widescreen, shade the outer walnut desk margins deeply; on narrow mobile, keep the vertical page softly lit and readable.
+    const compact = context.canvas.width / Math.min(window.devicePixelRatio || 1, 2) < 768;
     context.save();
     context.translate(0.5, 0.51);
-    context.scale(0.59, 0.63);
+    context.scale(compact ? 0.82 : 0.59, compact ? 0.85 : 0.63);
     const shadow = context.createRadialGradient(0, 0, 0, 0, 0, 1);
-    addStops(shadow, [
-      [0, 'rgba(10, 14, 24, 0)'], [0.64, 'rgba(10, 14, 24, 0)'],
-      [0.75, 'rgba(10, 14, 24, 0.07)'], [0.87, 'rgba(10, 14, 24, 0.35)'],
-      [1, 'rgba(10, 14, 24, 0.56)'],
-    ]);
+    addStops(shadow, compact
+      ? [
+          [0, 'rgba(10, 14, 24, 0)'], [0.76, 'rgba(10, 14, 24, 0)'],
+          [0.92, 'rgba(10, 14, 24, 0.14)'], [1, 'rgba(10, 14, 24, 0.26)'],
+        ]
+      : [
+          [0, 'rgba(10, 14, 24, 0)'], [0.64, 'rgba(10, 14, 24, 0)'],
+          [0.75, 'rgba(10, 14, 24, 0.07)'], [0.87, 'rgba(10, 14, 24, 0.35)'],
+          [1, 'rgba(10, 14, 24, 0.56)'],
+        ]);
     context.fillStyle = shadow;
     context.fillRect(-1, -1, 2, 2);
     context.restore();
