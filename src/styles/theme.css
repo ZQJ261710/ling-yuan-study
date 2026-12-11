@@ -3,40 +3,44 @@
 @tailwind utilities;
 
 :root {
-  --paper-ground: #FEFCE8;
-  --paper-sheet: #FFFDF5;
-  --paper-warm: #F7F3E3;
-  --paper-mat: #FAF6E6;
-  --ink: #1E293B;
-  --ink-soft: #28354B;
-  --ink-muted: #5B6779;
-  --ink-line: rgba(30, 41, 59, 0.22);
-  --ink-line-soft: rgba(30, 41, 59, 0.12);
-  --ink-line-strong: rgba(30, 41, 59, 0.42);
-  --accent: #6D28D9;
-  --accent-soft: #A855F7;
-  --sky-accent: #93C5FD;
-  --lavender-accent: #C4B5FD;
-  --blush-accent: #FDA4AF;
-  --paper-shadow: rgba(94, 72, 46, 0.14);
+  --desk-top: #32261e;
+  --desk-mid: #271e17;
+  --desk-deep: #1b1510;
+  --cover-navy: #1e293b;
+  --cover-navy-edge: #28354b;
+  --paper-ground: #fefce8;
+  --paper-sheet: #fffdf5;
+  --paper-warm: #f7f3e3;
+  --paper-edge: #e9e0c9;
+  --ink: #1e293b;
+  --ink-soft: #28354b;
+  --ink-muted: #5b6779;
+  --ink-line: rgba(30, 41, 59, 0.2);
+  --ink-line-soft: rgba(30, 41, 59, 0.11);
+  --accent: #6d28d9;
+  --accent-bright: #a855f7;
+  --sky-accent: #93c5fd;
+  --lavender-accent: #c4b5fd;
+  --blush-accent: #fda4af;
 }
 
 [data-time-of-day='dusk'] {
-  --paper-ground: #FAF1DF;
-  --paper-sheet: #FFF9EE;
-  --paper-warm: #F4E6CF;
-  --paper-mat: #F7ECDA;
-  --ink-line: rgba(40, 53, 75, 0.24);
-  --paper-shadow: rgba(114, 72, 44, 0.16);
+  --desk-top: #2f221d;
+  --desk-mid: #231a18;
+  --desk-deep: #171212;
+  --paper-ground: #fcf7e6;
+  --paper-sheet: #fffcf3;
+  --paper-warm: #f6eedc;
 }
 
 [data-time-of-day='night'] {
-  --paper-ground: #EAE0CA;
-  --paper-sheet: #F6EFE0;
-  --paper-warm: #E3D7BE;
-  --paper-mat: #EFE6D2;
-  --ink-line: rgba(30, 41, 59, 0.28);
-  --paper-shadow: rgba(68, 48, 28, 0.22);
+  --desk-top: #1c1d24;
+  --desk-mid: #15171e;
+  --desk-deep: #0e1017;
+  /* Paper stays crisp warm ivory — illuminated by the localized radial desk lamp rather than a muddy full-screen yellow tint */
+  --paper-ground: #fbf7e6;
+  --paper-sheet: #fffdf5;
+  --paper-warm: #f4eedc;
 }
 
 html,
@@ -50,127 +54,166 @@ body,
 body {
   font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   color: var(--ink);
-  background-color: var(--paper-ground);
-  transition: background-color 650ms ease, color 400ms ease;
-  overflow: hidden;
+  background-color: var(--desk-deep);
   -webkit-font-smoothing: antialiased;
 }
 
-/* Tactile fine SVG cotton-paper fiber grain (gentle, never muddy) */
-.paper-surface {
-  background-color: var(--paper-ground);
+/* Deep walnut / navy-tinted wooden study desk backdrop */
+.walnut-desk {
+  background-color: var(--desk-mid);
+  background-image:
+    radial-gradient(ellipse 85% 75% at 50% 48%, rgba(255, 240, 210, 0.055), transparent 68%),
+    radial-gradient(ellipse 100% 100% at 50% 50%, transparent 55%, rgba(8, 6, 4, 0.56) 100%),
+    repeating-linear-gradient(
+      92deg,
+      rgba(255, 244, 224, 0.018) 0px,
+      rgba(255, 244, 224, 0.018) 2px,
+      transparent 2px,
+      transparent 16px,
+      rgba(10, 7, 4, 0.045) 16px,
+      rgba(10, 7, 4, 0.045) 19px
+    ),
+    linear-gradient(180deg, var(--desk-top) 0%, var(--desk-mid) 52%, var(--desk-deep) 100%);
+  transition: background-color 650ms ease;
 }
 
-.paper-grain-layer {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.65 0 0 0 0.22  0 0.58 0 0 0.18  0 0 0.48 0 0.12  0 0 0 0.055 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23grain)'/%3E%3C/svg%3E");
-}
-
-/* 1px hairline stationery borders */
-.hairline-frame {
-  border: 1px solid var(--ink-line);
-}
-
-.hairline-frame-soft {
-  border: 1px solid var(--ink-line-soft);
-}
-
-/* Museum passe-partout / card-stock mat shadow */
-.artbook-mat {
-  background-color: var(--paper-sheet);
-  border: 1px solid var(--ink-line);
+/* Hardcover dark-navy cloth bookboard casing beneath the paper block */
+.hardcover-board {
+  background: linear-gradient(180deg, var(--cover-navy-edge) 0%, var(--cover-navy) 100%);
   box-shadow:
-    0 20px 44px -20px rgba(84, 60, 36, 0.26),
-    0 4px 12px -4px rgba(84, 60, 36, 0.1);
+    0 32px 68px -18px rgba(4, 3, 2, 0.72),
+    0 12px 28px -8px rgba(4, 3, 2, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Open hardcover book center spine crease (positioned at the 52% split on lg+) */
-.spread-spine {
+/* Multi-layered stacked paper page edges (left, right, and bottom thickness) */
+.paper-block {
+  background-color: var(--paper-ground);
+  box-shadow:
+    -3px 0 0 0 #f2ead5,
+    -4px 0 0 0 rgba(30, 41, 59, 0.22),
+    -7px 0 0 0 #e9dfc6,
+    -8px 0 0 0 rgba(30, 41, 59, 0.2),
+    3px 0 0 0 #f2ead5,
+    4px 0 0 0 rgba(30, 41, 59, 0.22),
+    7px 0 0 0 #e9dfc6,
+    8px 0 0 0 rgba(30, 41, 59, 0.2),
+    0 3px 0 0 #f1e8d2,
+    0 4px 0 0 rgba(30, 41, 59, 0.22),
+    0 7px 0 0 #e6dbc0,
+    0 8px 0 0 rgba(30, 41, 59, 0.24),
+    0 14px 24px -10px rgba(15, 12, 8, 0.45);
+}
+
+/* Subtle SVG handmade cotton-paper grain across pages */
+.paper-grain-layer {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.62 0 0 0 0.22  0 0.56 0 0 0.18  0 0 0.46 0 0.12  0 0 0 0.048 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23grain)'/%3E%3C/svg%3E");
+}
+
+/* Realistic 3D center book spine crease gradient */
+.book-spine-3d {
   background: linear-gradient(
     90deg,
-    rgba(96, 70, 44, 0) 0%,
-    rgba(96, 70, 44, 0.045) 38%,
-    rgba(78, 56, 34, 0.115) 49%,
-    rgba(255, 253, 245, 0.42) 51%,
-    rgba(96, 70, 44, 0.05) 64%,
-    rgba(96, 70, 44, 0) 100%
+    rgba(68, 48, 30, 0) 0%,
+    rgba(68, 48, 30, 0.04) 24%,
+    rgba(56, 38, 22, 0.13) 45%,
+    rgba(30, 22, 16, 0.22) 49.5%,
+    rgba(255, 253, 245, 0.52) 51.5%,
+    rgba(68, 48, 30, 0.09) 62%,
+    rgba(68, 48, 30, 0.03) 78%,
+    rgba(68, 48, 30, 0) 100%
   );
 }
 
-/* Japanese vertical bookmark writing mode */
-.bookmark-vertical {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  letter-spacing: 0.24em;
+/* Dangling dark-navy velvet ribbon bookmark with dovetail tail */
+.velvet-ribbon {
+  background: linear-gradient(90deg, #162032 0%, #24324a 45%, #1a263a 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+  box-shadow: 0 8px 14px -4px rgba(5, 8, 16, 0.55);
 }
 
-/* Fine horizontal ruled notebook lines */
+/* Warm cream card-stock picture mount */
+.plate-mat {
+  background-color: var(--paper-sheet);
+  border: 1px solid var(--ink-line);
+  box-shadow:
+    0 16px 32px -18px rgba(74, 52, 32, 0.26),
+    0 3px 8px -3px rgba(74, 52, 32, 0.1);
+}
+
+/* Subtle horizontal ruled notebook lines */
 .ruled-sheet {
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0px,
-    transparent 31px,
-    rgba(30, 41, 59, 0.085) 31px,
-    rgba(30, 41, 59, 0.085) 32px
+    transparent 29px,
+    rgba(30, 41, 59, 0.075) 29px,
+    rgba(30, 41, 59, 0.075) 30px
   );
-  background-position-y: 10px;
+  background-position-y: 8px;
 }
 
-/* Open journal drawer center crease (desktop only) */
-@media (min-width: 1024px) {
-  .book-crease {
-    background: linear-gradient(
-      90deg,
-      rgba(94, 72, 46, 0) 0%,
-      rgba(94, 72, 46, 0.07) 46%,
-      rgba(74, 54, 34, 0.14) 50%,
-      rgba(94, 72, 46, 0.07) 54%,
-      rgba(94, 72, 46, 0) 100%
-    );
-  }
+/* Folded corner quiz card */
+.folded-quiz-card {
+  position: relative;
+  background-color: var(--paper-sheet);
+  border: 1px solid var(--ink-line);
+}
+.folded-quiz-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  background: linear-gradient(225deg, var(--paper-ground) 48%, rgba(30, 41, 59, 0.2) 50%, var(--paper-warm) 52%);
+  pointer-events: none;
 }
 
-/* Folded letter horizontal crease */
+/* Folded secret letter crease */
 .letter-crease {
   background: linear-gradient(
     180deg,
     rgba(94, 72, 46, 0) 0%,
-    rgba(94, 72, 46, 0.08) 49%,
+    rgba(94, 72, 46, 0.09) 49%,
     rgba(255, 253, 245, 0.85) 51%,
     rgba(94, 72, 46, 0) 100%
   );
 }
 
-/* Portrait hotspot visibility: very subtle at rest, revealed gently on frame hover */
-.study-stage .stage-anchor {
-  opacity: 0.16;
-  transition: opacity 280ms ease, transform 240ms ease;
+/* Vertical Japanese serif bookmark text */
+.bookmark-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.22em;
 }
 
+/* Hover-revealed diamond anchors inside the left plate */
+.study-stage .stage-anchor {
+  opacity: 0;
+  transition: opacity 260ms ease, transform 220ms ease;
+}
 .study-stage:hover .stage-anchor,
 .study-stage:focus-within .stage-anchor {
   opacity: 0.94;
 }
-
 @media (hover: none) {
   .study-stage .stage-anchor {
     opacity: 0.65;
   }
 }
 
-/* Subtle paper scrollbar inside drawers */
+/* Subtle scrollbars inside right-page lists only */
 .paper-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
-
 .paper-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
-
 .paper-scroll::-webkit-scrollbar-thumb {
   background: rgba(30, 41, 59, 0.18);
 }
-
 .paper-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(30, 41, 59, 0.34);
 }
