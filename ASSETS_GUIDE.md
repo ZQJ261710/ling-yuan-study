@@ -1,63 +1,41 @@
-# 零源素材整理与替换指南（ASSETS_GUIDE）
+# 零源白名单素材指南（ASSETS_GUIDE）
 
-本仓库中的所有图片均已规范整理至 `public/assets/` 并转换为高质量 WebP（原目录的未压缩 PNG 原始稿均保持原位不受任何修改），所有路径在 `src/data/lingyuanData.ts` 中通过 `assetUrl()` 统一拼接，自动兼容本地开发与 GitHub Pages 子路径部署。
+为保持暖阳书房画风纯粹统一，本项目严格执行**素材白名单机制**（所有原始未压缩稿均安全保留在原素材目录，仓库内仅存放经高质量 WebP 优化的 5 份文件，总计约 `864 KB`）。
 
 ---
 
-## 一、现有素材目录与映射清单
+## 一、当前白名单素材清单
 
-| 目录 | 文件 | 用途 |
+| 仓库路径 | 原始来源 | 规格与用途 |
 | :--- | :--- | :--- |
-| `public/assets/portraits/` | `sunlit-study-companion.webp` | 首页「日常陪伴模式」主立绘 + 拍立得画廊 |
-| `public/assets/portraits/` | `sunlit-library-scholar.webp` | 首页「小小优等生模式」主立绘 + 拍立得画廊 |
-| `public/assets/portraits/` | `seaside-fullbody.webp` | 画师约稿手账全身穿搭参考 + 拍立得画廊 |
-| `public/assets/portraits/` | `pastel-journal-chibi.webp` | 首页档案卡配图 + 拍立得画廊 |
-| `public/assets/portraits/` | `sky-colonnade.webp` / `sunlit-daydream.webp` / `sky-platform-clean.webp` / `summer-railway-mv.webp` | 拍立得画廊收藏立绘 |
-| `public/assets/reference/` | `turnaround-sheet.webp` | 画师约稿手账官方三视图（支持点击放大） |
-| `public/assets/avatars/` | `avatar-main.webp` / `avatar-closeup.webp` / `favicon.png` | 导航栏头像、对话便签头像与网页图标 |
-| `public/assets/stickers/` | `01-not-bro.webp` ～ `13-gugu-gaga.webp` | 互动气泡贴纸、诚实认怂反馈、日记配图与画廊表情包分类 |
+| `public/assets/portraits/sunlit-study.webp` | `零源_立绘_手绘设计版.png`（纯净裁去右侧海报大字与棱镜角） | `1128×1152` 首页暖阳书房唯一主视觉 |
+| `public/assets/avatars/avatar-main.webp` | `ChatGPT 图像 2026年12月1日 03_38_11.png` | `512×512` 底部对话栏唯一方框头像 |
+| `public/assets/avatars/favicon.png` | `ChatGPT 图像 2026年12月1日 03_38_11.png` | `128×128` 浏览器标签页图标 |
+| `public/assets/reference/turnaround-sheet.webp` | `零源三视图.png` | `1536×1024`（高质量 Q96）仅在「画师约稿卡」抽屉内展示与放大 |
+| `public/assets/reference/fullbody-ref.webp` | `零源_立绘_手绘风格.png` | `1024×1536` 仅在「画师约稿卡」抽屉内作为全身比例参考 |
 
 ---
 
-## 二、如何新增约稿图片到拍立得画廊
+## 二、后续替换全新无字暖阳书房主图
 
-1. 将新图放入 `public/assets/portraits/`（建议使用英文与短横线命名，如 `autumn-tea-party.webp`，避免 URL 编码问题；推荐 WebP 质量 88～92，宽度不超过 2048px）。
-2. 打开 `src/data/lingyuanData.ts`，在 `GALLERY_ITEMS` 数组中追加一项：
+如果你之后绘制或约到了全新的**无文字暖阳书房立绘**（或透明底 PNG）：
+
+1. 将优化后的图片覆盖放入 `public/assets/portraits/sunlit-study.webp`（或在 `src/data/lingyuanData.ts` 的 `WHITELIST_ASSETS.heroPortrait` 中修改文件名）。
+2. 如新图长宽比改变，顺手调整 `src/components/StudyStage.tsx` 中主画框容器的 `aspect-[...]` 类名（保证完整显示、不拉伸变形、不裁切头部与呆毛）。
+3. 在 `src/data/lingyuanData.ts` 中微调 `HERO_HOTSPOTS` 三个极简菱形锚点的百分比坐标（`x` / `y` 范围 `0`～`100`）：
 
 ```ts
-{
-  id: 'gal-autumn-tea',
-  title: '秋日午茶时光',
-  category: 'illustrations', // 'illustrations' | 'reference' | 'stickers'
-  src: assetUrl('assets/portraits/autumn-tea-party.webp'),
-  aspect: 'landscape',       // 横图填 'landscape'，竖图填 'portrait'，方图填 'square'
-  artist: '画师署名',
-  date: '2026.12.20',
-  story: '一句话小故事……',
-  tapeClass: 'washi-cream',  // 'washi-cream' | 'washi-sky' | 'washi-lavender' | 'washi-blush'
-  tiltClass: '-rotate-1',
-}
+export const HERO_HOTSPOTS: Record<EasterEggKey, HotspotCoordinate> = {
+  ahoge: { x: 32, y: 7.5, label: '呆毛' },
+  hairpin: { x: 56.5, y: 13.5, label: '珍珠发夹' },
+  bunny: { x: 74, y: 61, label: '垂耳兔' },
+};
 ```
-
-3. 画面会自动采用对应画幅比例与 `object-contain` 绘本画框，**不会拉伸变形或裁切人物头部与呆毛**。
 
 ---
 
-## 三、如何替换主立绘并微调彩蛋锚点坐标
+## 三、视觉与素材边界约定
 
-打开 `src/data/lingyuanData.ts` 中的 `MODE_PORTRAITS`：
-
-```ts
-companion: {
-  src: assetUrl('assets/portraits/sunlit-study-companion.webp'),
-  aspectClass: 'aspect-[16/9]',
-  hotspots: {
-    ahoge: { x: 18, y: 8 },     // 头顶大呆毛：距左侧 18%，距顶部 8%
-    hairpin: { x: 32, y: 15 },  // 珍珠发夹：距左侧 32%，距顶部 15%
-    bunny: { x: 42, y: 62 },    // 米白垂耳兔：距左侧 42%，距顶部 62%
-  },
-}
-```
-
-- 替换主图后，只需按新图比例微调 `x`、`y`（范围 `0`～`100`），即可让三个互动锚点精准落在呆毛、发夹与垂耳兔上，同时避开五官。
-- 如果想使用透明底 PNG 立绘，直接替换 `src` 即可，画框内侧底色为柔和暖纸色 `#F7F3E3`，会自动自然融入书房氛围。
+- 首页主视觉始终克制保持 **1 张**（至多 2 张双模式差分），避免画风割裂。
+- 表情包梗图、海滨铁道等与书房氛围无关的杂图不纳入本仓库。
+- 禁止用 SVG/代码硬画人物、垂耳兔或书架等复杂插画；如需新增视觉内容，请直接替换高质量原画。
