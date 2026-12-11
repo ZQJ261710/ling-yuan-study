@@ -4,6 +4,10 @@ import StudyTopBar from './components/StudyTopBar';
 import StudyStage from './components/StudyStage';
 import VerticalBookmarks from './components/VerticalBookmarks';
 import DialogueBar from './components/DialogueBar';
+import DeskDrawer from './components/DeskDrawer';
+import JournalDrawer from './components/JournalDrawer';
+import DiaryDrawer from './components/DiaryDrawer';
+import SecretLetterModal from './components/SecretLetterModal';
 import { CornerHairlines } from './components/HairlineDecor';
 import {
   AHOGE_REACTIONS,
@@ -36,6 +40,9 @@ export default function App() {
   const [activeEgg, setActiveEgg] = useState<EasterEggKey | null>(null);
   const [activeDrawer, setActiveDrawer] = useState<DrawerKey>(null);
 
+  const [secretOpen, setSecretOpen] = useState(false);
+  const [secretIdx, setSecretIdx] = useState(0);
+
   const [ahogeIdx, setAhogeIdx] = useState(0);
   const [bunnyIdx, setBunnyIdx] = useState(0);
   const [bubbleIdx, setBubbleIdx] = useState(0);
@@ -43,12 +50,10 @@ export default function App() {
 
   const [dialogue, setDialogue] = useState<StudyDialogue>(WELCOME_DIALOGUES.shy);
 
-  // Apply warm paper color theme variables per time-of-day
   useEffect(() => {
     document.documentElement.setAttribute('data-time-of-day', timeOfDay);
   }, [timeOfDay]);
 
-  // Auto-refresh time-of-day unless user manually previewed
   useEffect(() => {
     if (isManualTime) return;
     const timer = window.setInterval(() => {
@@ -57,7 +62,7 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [isManualTime]);
 
-  // “外静内皮”自然切换：安静停留 6 秒后自然放松，无需任何状态提示语
+  // “外静内皮”自然演进：初入慢热，停留片刻后自然放松
   useEffect(() => {
     if (hasWarmedUp || mode === 'scholar') return;
     const timer = window.setTimeout(() => {
@@ -68,18 +73,22 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [hasWarmedUp, mode]);
 
-  // Esc closes any active drawer quietly
+  // Esc 关闭当前打开的信笺或抽屉，立刻回到安静书房
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setActiveDrawer(null);
+        if (secretOpen) {
+          setSecretOpen(false);
+        } else if (activeDrawer) {
+          setActiveDrawer(null);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [secretOpen, activeDrawer]);
 
-  // Switching between 日常陪伴 & 小小优等生 keeps the study serene (never auto-pops drawer!)
+  // 切换「小小优等生」保持首页安静，仅轻亮右侧「书桌工作台」书签，绝不自动弹出抽屉挡住立绘
   const handleChangeMode = useCallback(
     (next: StudyMode) => {
       if (next === mode) return;
@@ -108,6 +117,7 @@ export default function App() {
   };
 
   const handleToggleDrawer = (key: Exclude<DrawerKey, null>) => {
+    setSecretOpen(false);
     setActiveDrawer((curr) => (curr === key ? null : key));
   };
 
@@ -131,8 +141,9 @@ export default function App() {
       return;
     }
 
-    // Hairpin secret folded note
     setAhogeMood('shy');
+    setActiveDrawer(null);
+    setSecretOpen(true);
     setDialogue({
       action: '（脸颊微红，轻轻扶住左耳上的深蓝天鹅绒丝带发夹）',
       line: '诶，爸爸居然找到我偷偷折在发夹下面的纸条啦……只许在这里悄悄看，不许念出声哦。',
@@ -164,14 +175,11 @@ export default function App() {
 
   return (
     <div className="paper-surface relative h-[100dvh] w-screen overflow-hidden p-2.5 sm:p-5">
-      {/* Tactile cotton-paper & window-light dust-mote atmospheric canvas */}
       <StudyAtmosphereCanvas timeOfDay={timeOfDay} mode={mode} />
 
-      {/* Outer Kyoto Editorial 1px Framed Single-Screen Study Sheet */}
       <div className="hairline-frame relative z-10 flex h-full w-full flex-col overflow-hidden bg-paper-base/55">
         <CornerHairlines />
 
-        {/* Single-Row Ultra-Minimal Top Bar */}
         <StudyTopBar
           mode={mode}
           timeOfDay={timeOfDay}
@@ -181,7 +189,6 @@ export default function App() {
           onResetAutoTime={handleResetAutoTime}
         />
 
-        {/* Quiet Breathing Center Study Stage + Pure-Text Right-Edge Bookmarks */}
         <div className="relative flex min-h-0 flex-1 flex-col">
           <StudyStage
             mode={mode}
@@ -197,7 +204,6 @@ export default function App() {
           />
         </div>
 
-        {/* Restrained Picture-Book Bottom Dialogue Bar */}
         <DialogueBar
           mode={mode}
           ahogeMood={ahogeMood}
@@ -206,6 +212,17 @@ export default function App() {
           onNextLine={handleNextLine}
         />
       </div>
+
+      {/* Minimalist Paper Drawers & Folded Letter Modal (all hidden until invoked) */}
+      <DeskDrawer open={activeDrawer === 'desk'} onClose={() => setActiveDrawer(null)} />
+      <JournalDrawer open={activeDrawer === 'journal'} onClose={() => setActiveDrawer(null)} />
+      <DiaryDrawer open={activeDrawer === 'diary'} onClose={() => setActiveDrawer(null)} />
+      <SecretLetterModal
+        open={secretOpen}
+        index={secretIdx}
+        onChangeIndex={setSecretIdx}
+        onClose={() => setSecretOpen(false)}
+      />
     </div>
   );
 }
