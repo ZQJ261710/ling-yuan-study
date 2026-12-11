@@ -125,6 +125,62 @@ body {
   );
 }
 
+/* Physical turning paper leaf faces (front & back of a real cotton-paper sheet) */
+.page-leaf-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.page-leaf-front-fwd {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(74, 54, 34, 0.14) 0%,
+      rgba(255, 253, 245, 0.96) 10%,
+      #fefce8 68%,
+      #f6efdb 94%,
+      rgba(74, 54, 34, 0.12) 100%
+    );
+}
+
+.page-leaf-back-fwd {
+  transform: rotateY(180deg);
+  background:
+    linear-gradient(
+      270deg,
+      rgba(74, 54, 34, 0.14) 0%,
+      rgba(255, 253, 245, 0.96) 10%,
+      #fefce8 68%,
+      #f5eed8 94%,
+      rgba(74, 54, 34, 0.12) 100%
+    );
+}
+
+.page-leaf-front-bwd {
+  background:
+    linear-gradient(
+      270deg,
+      rgba(74, 54, 34, 0.14) 0%,
+      rgba(255, 253, 245, 0.96) 10%,
+      #fefce8 68%,
+      #f6efdb 94%,
+      rgba(74, 54, 34, 0.12) 100%
+    );
+}
+
+.page-leaf-back-bwd {
+  transform: rotateY(180deg);
+  background:
+    linear-gradient(
+      90deg,
+      rgba(74, 54, 34, 0.14) 0%,
+      rgba(255, 253, 245, 0.96) 10%,
+      #fefce8 68%,
+      #f5eed8 94%,
+      rgba(74, 54, 34, 0.12) 100%
+    );
+}
+
 /* Dangling dark-navy velvet ribbon bookmark with dovetail tail */
 .velvet-ribbon {
   background: linear-gradient(90deg, #162032 0%, #24324a 45%, #1a263a 100%);

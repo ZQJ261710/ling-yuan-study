@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   SITE_META,
   SPREAD_BOOKMARKS,
@@ -21,7 +21,17 @@ interface HardcoverBookShellProps {
   children: ReactNode;
 }
 
+interface PageTurnEvent {
+  id: number;
+  direction: 1 | -1; // 1 = forward (right page turns left), -1 = backward (left page turns right)
+}
+
 const TIME_ORDER: TimeOfDay[] = ['day', 'dusk', 'night'];
+
+function spreadIndex(key: SpreadKey): number {
+  const idx = SPREAD_BOOKMARKS.findIndex((item) => item.key === key);
+  return idx >= 0 ? idx : 0;
+}
 
 export default function HardcoverBookShell({
   activeSpread,
@@ -34,6 +44,30 @@ export default function HardcoverBookShell({
   onResetAutoTime,
   children,
 }: HardcoverBookShellProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const prevSpreadRef = useRef<SpreadKey>(activeSpread);
+  const turnSeqRef = useRef(0);
+  const [pageTurn, setPageTurn] = useState<PageTurnEvent | null>(null);
+
+  useEffect(() => {
+    if (prevSpreadRef.current === activeSpread) return;
+    const prevIdx = spreadIndex(prevSpreadRef.current);
+    const nextIdx = spreadIndex(activeSpread);
+    prevSpreadRef.current = activeSpread;
+
+    if (prefersReducedMotion) return;
+
+    const direction: 1 | -1 = nextIdx >= prevIdx ? 1 : -1;
+    turnSeqRef.current += 1;
+    const id = turnSeqRef.current;
+    setPageTurn({ id, direction });
+
+    const timer = window.setTimeout(() => {
+      setPageTurn((curr) => (curr && curr.id === id ? null : curr));
+    }, 520);
+    return () => window.clearTimeout(timer);
+  }, [activeSpread, prefersReducedMotion]);
+
   return (
     <div className="walnut-desk relative flex min-h-dvh w-full overflow-x-hidden items-center justify-center p-2 sm:p-4 md:h-dvh md:overflow-hidden md:p-6 lg:p-8">
       {/* Centered Physical Hardcover Book (~90% width, ~88% height on desktop, showing dark walnut desk edges) */}
@@ -176,25 +210,82 @@ export default function HardcoverBookShell({
               })}
             </nav>
 
-            {/* Open Book Spread Body with Center 3D Spine Crease & Silky Page-Turn Transition */}
-            <div className="relative flex min-h-0 flex-1 overflow-hidden [perspective:1600px]">
+            {/* Open Book Spread Body with Center 3D Spine & Directional Physical Paper Page-Turn */}
+            <div className="relative flex min-h-0 flex-1 overflow-hidden">
               {/* Realistic Center Spine Shadow (Desktop) */}
               <div
                 aria-hidden="true"
                 className="book-spine-3d pointer-events-none absolute inset-y-0 left-1/2 z-20 hidden w-12 -translate-x-1/2 md:block"
               />
 
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={activeSpread}
-                  initial={{ opacity: 0, rotateY: -3.5, x: 10 }}
-                  animate={{ opacity: 1, rotateY: 0, x: 0 }}
-                  exit={{ opacity: 0, rotateY: 3.5, x: -10 }}
-                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                  className="relative z-10 flex min-h-0 flex-1 flex-col md:flex-row"
-                >
-                  {children}
-                </motion.div>
+              {/* Underlying Active Spread (zero blank flash, zero residual 3D transform so Lightboxes stay viewport-fixed) */}
+              <motion.div
+                key={activeSpread}
+                initial={prefersReducedMotion ? false : { opacity: 0.72 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.28, ease: 'easeOut' }}
+                className="relative z-10 flex min-h-0 flex-1 flex-col md:flex-row"
+              >
+                {children}
+              </motion.div>
+
+              {/* Directional Spine-Hinged Turning Paper Leaf Overlay (Desktop only, non-blocking) */}
+              <AnimatePresence>
+                {pageTurn && (
+                  <div
+                    key={pageTurn.id}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-30 hidden overflow-hidden md:block"
+                    style={{ perspective: '2200px' }}
+                  >
+                    {/* Soft sweeping shadow cast onto the underlying spread as the page lifts */}
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: [0, 0.22, 0.16, 0] }}
+                      transition={{ duration: 0.46, times: [0, 0.35, 0.7, 1], ease: 'easeInOut' }}
+                      className="absolute inset-0"
+                      style={{
+                        background:
+                          pageTurn.direction === 1
+                            ? 'linear-gradient(90deg, rgba(46,32,20,0.08) 0%, rgba(46,32,20,0.34) 48%, rgba(46,32,20,0.22) 56%, rgba(46,32,20,0) 85%)'
+                            : 'linear-gradient(270deg, rgba(46,32,20,0.08) 0%, rgba(46,32,20,0.34) 48%, rgba(46,32,20,0.22) 56%, rgba(46,32,20,0) 85%)',
+                      }}
+                    />
+
+                    {/* Physical Cotton-Paper Leaf Turning 180deg Around the Center Spine */}
+                    <motion.div
+                      initial={{ rotateY: 0, opacity: 0.98 }}
+                      animate={{
+                        rotateY: pageTurn.direction === 1 ? -180 : 180,
+                        opacity: [0.98, 1, 1, 0],
+                      }}
+                      transition={{
+                        rotateY: { duration: 0.46, ease: [0.32, 0.72, 0, 1] },
+                        opacity: { duration: 0.48, times: [0, 0.12, 0.84, 1], ease: 'easeOut' },
+                      }}
+                      style={{
+                        transformStyle: 'preserve-3d',
+                        transformOrigin: pageTurn.direction === 1 ? 'left center' : 'right center',
+                      }}
+                      className={`absolute inset-y-0 w-1/2 ${
+                        pageTurn.direction === 1 ? 'left-1/2' : 'left-0'
+                      }`}
+                    >
+                      {/* Front face of the turning leaf */}
+                      <div
+                        className={`page-leaf-face paper-grain-layer absolute inset-0 border border-ink/15 shadow-[0_10px_28px_-8px_rgba(32,22,12,0.35)] ${
+                          pageTurn.direction === 1 ? 'page-leaf-front-fwd' : 'page-leaf-front-bwd'
+                        }`}
+                      />
+                      {/* Back face of the turning leaf (revealed past 90deg) */}
+                      <div
+                        className={`page-leaf-face paper-grain-layer absolute inset-0 border border-ink/15 shadow-[0_10px_28px_-8px_rgba(32,22,12,0.32)] ${
+                          pageTurn.direction === 1 ? 'page-leaf-back-fwd' : 'page-leaf-back-bwd'
+                        }`}
+                      />
+                    </motion.div>
+                  </div>
+                )}
               </AnimatePresence>
             </div>
           </div>
