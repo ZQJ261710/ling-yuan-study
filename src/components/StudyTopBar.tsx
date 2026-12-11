@@ -21,14 +21,14 @@ export default function StudyTopBar({
   onResetAutoTime,
 }: StudyTopBarProps) {
   return (
-    <header className="relative z-20 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-ink/20 px-4 sm:px-7">
-      {/* Left: Quiet Editorial Masthead */}
-      <div className="flex min-w-0 items-baseline gap-2.5">
-        <h1 className="font-serif text-base font-semibold tracking-[0.28em] text-ink sm:text-[17px]">
+    <header className="relative z-20 flex h-10 shrink-0 items-center justify-between gap-3 border-b border-ink/20 px-4 sm:h-11 sm:px-7">
+      {/* Left: Understated Folio Colophon (shows name on narrow screens where spread stacks) */}
+      <div className="flex min-w-0 items-baseline gap-2">
+        <span className="font-serif text-sm font-semibold tracking-[0.26em] text-ink md:hidden">
           {SITE_META.name}
-        </h1>
-        <span className="hidden text-[11px] tracking-[0.16em] text-ink-muted md:inline">
-          {SITE_META.englishName} · 暖阳书房
+        </span>
+        <span className="hidden font-serif text-[11px] tracking-[0.24em] text-ink-muted md:inline">
+          SUNLIT STUDY · 暖阳书房
         </span>
       </div>
 
@@ -79,7 +79,7 @@ export default function StudyTopBar({
             return (
               <div key={t} className="flex items-center gap-1.5 sm:gap-2">
                 {idx > 0 && (
-                  <span className="text-ink/25 select-none" aria-hidden="true">
+                  <span className="select-none text-ink/25" aria-hidden="true">
                     /
                   </span>
                 )}

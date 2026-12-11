@@ -108,6 +108,35 @@ export const TIME_LABELS: Record<TimeOfDay, string> = {
   night: '台灯',
 };
 
+export const TIME_LONG_LABELS: Record<TimeOfDay, string> = {
+  day: '午后暖阳',
+  dusk: '傍晚余晖',
+  night: '暖黄台灯',
+};
+
+export const TIME_AMBIENT_PHRASES: Record<TimeOfDay, Record<StudyMode, string>> = {
+  day: {
+    companion: '阳光斜斜落在木书桌上，垂耳兔的耳朵也晒得暖烘烘的。',
+    scholar: '午后光线刚好照在摊开的横线本上，思路正是最清楚的时候。',
+  },
+  dusk: {
+    companion: '窗外浮起柔和的橘色与淡紫晚霞，书架的影子慢慢拉长。',
+    scholar: '趁着天色还没完全暗下来，把今天剩下的步骤理干净。',
+  },
+  night: {
+    companion: '角落里亮起一盏暖黄台灯，只剩纸页翻动和很轻的呼吸声。',
+    scholar: '台灯光晕收在书桌一隅，安静拆解手头的最后几道题。',
+  },
+};
+
+export const STUDY_WHISPERS: string[] = [
+  '深藏青开衫的袖口虽然长半截，冬天捂手却刚刚好。',
+  '下午四点的黄油曲奇，是保持逻辑清晰的重要能量来源。',
+  '遇到真的不会的题，让呆毛耷拉下来诚实认怂反而最可靠。',
+  '只有两个人的暖阳书房里，连风翻过纸页的声音都很安心。',
+  '晚上十一点准时给台灯放假，这是源源定下的书房养护条例。',
+];
+
 /**
  * 主画幅（1128x1152）上的三处互动锚点坐标（严格避开面部五官）。
  */

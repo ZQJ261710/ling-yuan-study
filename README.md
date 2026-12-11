@@ -67,9 +67,8 @@ ling-yuan-study/
 │   │   ├── StudyAtmosphereCanvas.tsx      # 纸张噪点 + 午后斜窗光影与微尘 Canvas
 │   │   ├── HairlineDecor.tsx              # 1px 呆毛微动效、菱形锚点与四角角标
 │   │   ├── StudyTopBar.tsx                # 单行极简细线页眉
-│   │   ├── StudyStage.tsx                 # 居中双线装裱画幅与悬停菱形锚点
+│   │   ├── BookSpreadStage.tsx            # 摊开的精装绘本双页（左 52% 装裱画幅 + 右 48% 杂志页眉/对话/小记）
 │   │   ├── VerticalBookmarks.tsx          # 右侧纯文字竖排衬线纸质书签
-│   │   ├── DialogueBar.tsx                # 极简绘本底部对话栏
 │   │   ├── DeskDrawer.tsx                 # 「书桌工作台」三纸页签抽屉
 │   │   ├── JournalDrawer.tsx              # 「画师约稿卡」对开精装手账弹层
 │   │   ├── DiaryDrawer.tsx                # 「碎碎念」散文日记抽屉

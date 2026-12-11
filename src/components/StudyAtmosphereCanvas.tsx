@@ -80,32 +80,74 @@ function paintBackdrop(
   const pixelHeight = context.canvas.height;
   context.setTransform(pixelWidth, 0, 0, pixelHeight, 0, 0);
   if (timeOfDay === 'night') {
-    paintWash(context, 0.54, 0.43, 0.74, 0.79, [
-      [0, '#80563700'], [0.55, '#80563700'], [1, '#80563725'],
+    // Cozy warm walnut-sepia edge dimming (never cold black)
+    paintWash(context, 0.56, 0.44, 0.72, 0.78, [
+      [0, '#6E4E3000'],
+      [0.48, '#6E4E300e'],
+      [0.82, '#6E4E3036'],
+      [1, '#5D402554'],
+    ]);
+
+    // Warm yellow desk lamp pool illuminating center-right reading page and reaching across the spine
+    paintWash(context, scholar ? 0.64 : 0.66, 0.36, scholar ? 0.42 : 0.52, scholar ? 0.54 : 0.62, [
+      [0, '#FCE39D88'],
+      [0.32, '#FAD27E5c'],
+      [0.64, '#F5BD6226'],
+      [1, '#F5BD6200'],
     ]);
 
     context.save();
-    context.translate(scholar ? 0.73 : 0.79, 0.15);
-    context.rotate(0.52);
-    context.scale(scholar ? 0.32 : 0.45, scholar ? 0.57 : 0.68);
-    const lamp = context.createRadialGradient(0, 0, 0, 0, 0.51, 1);
-    lamp.addColorStop(0, '#FAD58659');
-    lamp.addColorStop(0.35, '#FAD58643');
-    lamp.addColorStop(0.7, '#FAD5861d');
-    lamp.addColorStop(1, '#FAD58600');
+    context.translate(scholar ? 0.7 : 0.74, 0.08);
+    context.rotate(0.46);
+    context.scale(scholar ? 0.34 : 0.46, scholar ? 0.58 : 0.72);
+    const lamp = context.createRadialGradient(0, 0, 0, 0, 0.48, 1);
+    lamp.addColorStop(0, '#FFF1C27a');
+    lamp.addColorStop(0.38, '#FAD5864c');
+    lamp.addColorStop(0.72, '#F4BC641e');
+    lamp.addColorStop(1, '#F4BC6400');
     context.fillStyle = lamp;
     context.fillRect(-1, -0.49, 2, 2);
     context.restore();
   } else if (timeOfDay === 'dusk') {
-    paintWash(context, 0.81, 0.31, 0.82, 0.81, [
-      [0, '#C4B5FD18'], [0.48, '#C4B5FD0e'], [1, '#C4B5FD00'],
+    // Soft twilight lavender wash on right reading page
+    paintWash(context, 0.82, 0.28, 0.68, 0.76, [
+      [0, '#C4B5FD46'],
+      [0.45, '#C4B5FD26'],
+      [0.8, '#C4B5FD0d'],
+      [1, '#C4B5FD00'],
     ]);
-    paintWash(context, scholar ? 0.49 : 0.35, 0.42, scholar ? 0.53 : 0.75, 0.79, [
-      [0, '#FBB98C28'], [0.56, '#FBB98C12'], [1, '#FBB98C00'],
+    // Warm apricot-orange oblique sunset wash sweeping from upper-left
+    paintWash(context, scholar ? 0.36 : 0.24, 0.26, scholar ? 0.6 : 0.74, 0.78, [
+      [0, '#F9A96E54'],
+      [0.42, '#FBBF8F30'],
+      [0.76, '#FBC89F12'],
+      [1, '#FBC89F00'],
+    ]);
+    // Soft warm lower corner balance
+    paintWash(context, 0.55, 0.92, 0.75, 0.48, [
+      [0, '#FDA4AF24'],
+      [0.6, '#FDA4AF0c'],
+      [1, '#FDA4AF00'],
     ]);
   } else {
-    paintWash(context, scholar ? 0.49 : 0.37, 0.41, scholar ? 0.55 : 0.77, 0.84, [
-      [0, '#FDE6A82a'], [0.57, '#FDE6A817'], [1, '#FDE6A800'],
+    // Crisp afternoon sunlit glow from upper-left window
+    paintWash(context, scholar ? 0.38 : 0.22, 0.22, scholar ? 0.58 : 0.76, 0.82, [
+      [0, '#FFF4C462'],
+      [0.42, '#FDE59B38'],
+      [0.75, '#FDE59B14'],
+      [1, '#FDE59B00'],
+    ]);
+    // Subtle sky-cream airiness on upper right
+    paintWash(context, 0.86, 0.18, 0.55, 0.55, [
+      [0, '#93C5FD1e'],
+      [0.55, '#93C5FD0b'],
+      [1, '#93C5FD00'],
+    ]);
+    // Gentle warm paper edge grounding
+    paintWash(context, 0.5, 0.5, 0.78, 0.82, [
+      [0, '#9B7B5400'],
+      [0.7, '#9B7B5400'],
+      [1, '#9B7B5418'],
     ]);
   }
 
@@ -132,12 +174,12 @@ function paintWindowLight(context: CanvasRenderingContext2D, dusk: boolean, scho
     crossStart / axisLengthSquared, -BEAM_SLOPE * crossStart / axisLengthSquared,
     crossEnd / axisLengthSquared, -BEAM_SLOPE * crossEnd / axisLengthSquared,
   );
-  const tint = dusk ? '#FBB98C' : '#FDE6A8';
+  const tint = dusk ? '#FAB37E' : '#FDE59B';
   const paneStops = [
-    [-0.24, '00'], [-0.16, '24'], [-0.055, '2e'], [-0.024, '1b'],
-    [-0.008, '03'], [0.012, '03'], [0.036, '28'], [0.094, '38'],
-    [0.205, '36'], [0.23, '1c'], [0.248, '04'], [0.268, '04'],
-    [0.294, '24'], [0.36, '2d'], [0.43, '24'], [0.53, '00'],
+    [-0.24, '00'], [-0.16, '3c'], [-0.055, '4c'], [-0.024, '24'],
+    [-0.008, '04'], [0.012, '04'], [0.036, '40'], [0.094, '5a'],
+    [0.205, '54'], [0.23, '24'], [0.248, '05'], [0.268, '05'],
+    [0.294, '3c'], [0.36, '4a'], [0.43, '3a'], [0.53, '00'],
   ] as const;
   panes.addColorStop(0, `${tint}00`);
   for (const [position, alpha] of paneStops) {
@@ -194,21 +236,21 @@ export default function StudyAtmosphereCanvas({ timeOfDay, mode }: StudyAtmosphe
     const scholar = mode === 'scholar';
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const random = seededRandom(4817);
-    const motes = Array.from({ length: 22 }, (_, index) => {
+    const motes = Array.from({ length: 26 }, (_, index) => {
       const progress = random();
-      const pane = PANE_CENTERS[index % PANE_CENTERS.length] + (random() - 0.5) * 0.105;
-      const inLight = index < 18;
-      const y = inLight ? 0.07 + progress * 0.73 : 0.12 + progress * 0.76;
+      const pane = PANE_CENTERS[index % PANE_CENTERS.length] + (random() - 0.5) * 0.11;
+      const inLight = index < 21;
+      const y = inLight ? 0.06 + progress * 0.76 : 0.1 + progress * 0.8;
       const x = timeOfDay === 'night'
-        ? 0.78 - y * 0.31 + (scholar ? 0.73 : 1) * (pane - 0.14)
+        ? 0.68 - (y - 0.25) * 0.22 + (scholar ? 0.7 : 1) * (pane - 0.12)
         : BEAM_SLOPE * y + (scholar ? 0.12 + (pane - 0.12) * 0.73 : pane);
       return {
-        x: inLight ? Math.max(0.035, x) : 0.09 + random() * 0.82,
+        x: inLight ? Math.max(0.035, Math.min(0.95, x)) : 0.08 + random() * 0.84,
         y,
-        radius: 0.8 + random() ** 1.7 * 1.6,
+        radius: 1.0 + random() ** 1.6 * 1.9,
         phase: random() * Math.PI * 2,
-        speed: 0.19 + random() * 0.21,
-        opacity: (inLight ? 0.19 : 0.09) + random() * 0.13,
+        speed: 0.17 + random() * 0.19,
+        opacity: (inLight ? 0.28 : 0.13) + random() * 0.18,
       };
     });
 

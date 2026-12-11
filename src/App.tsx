@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import StudyAtmosphereCanvas from './components/StudyAtmosphereCanvas';
 import StudyTopBar from './components/StudyTopBar';
-import StudyStage from './components/StudyStage';
+import BookSpreadStage from './components/BookSpreadStage';
 import VerticalBookmarks from './components/VerticalBookmarks';
-import DialogueBar from './components/DialogueBar';
 import DeskDrawer from './components/DeskDrawer';
 import JournalDrawer from './components/JournalDrawer';
 import DiaryDrawer from './components/DiaryDrawer';
@@ -174,10 +173,18 @@ export default function App() {
   };
 
   return (
-    <div className="paper-surface relative h-[100dvh] w-screen overflow-hidden p-2.5 sm:p-5">
+    <div className="paper-surface relative flex h-dvh w-screen flex-col overflow-hidden p-2.5 sm:p-4 lg:p-5">
+      {/* Ambient Sunlit / Dusk / Lamp Canvas Layer */}
       <StudyAtmosphereCanvas timeOfDay={timeOfDay} mode={mode} />
 
-      <div className="hairline-frame relative z-10 flex h-full w-full flex-col overflow-hidden bg-paper-base/55">
+      {/* Subtle SVG Cotton-Paper Fiber Grain Overlay */}
+      <div
+        aria-hidden="true"
+        className="paper-grain-layer pointer-events-none fixed inset-0 z-[1]"
+      />
+
+      {/* Open Hardcover Picture-Book Spread Container (transparent so Canvas light shines cleanly) */}
+      <div className="hairline-frame relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent">
         <CornerHairlines />
 
         <StudyTopBar
@@ -189,12 +196,16 @@ export default function App() {
           onResetAutoTime={handleResetAutoTime}
         />
 
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <StudyStage
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <BookSpreadStage
             mode={mode}
             timeOfDay={timeOfDay}
+            ahogeMood={ahogeMood}
+            hasWarmedUp={hasWarmedUp}
             activeEgg={activeEgg}
+            dialogue={dialogue}
             onTriggerEgg={handleTriggerEgg}
+            onNextLine={handleNextLine}
           />
 
           <VerticalBookmarks
@@ -203,17 +214,9 @@ export default function App() {
             onToggleDrawer={handleToggleDrawer}
           />
         </div>
-
-        <DialogueBar
-          mode={mode}
-          ahogeMood={ahogeMood}
-          hasWarmedUp={hasWarmedUp}
-          dialogue={dialogue}
-          onNextLine={handleNextLine}
-        />
       </div>
 
-      {/* Minimalist Paper Drawers & Folded Letter Modal (all hidden until invoked) */}
+      {/* Minimalist Paper Drawers & Folded Letter Modal */}
       <DeskDrawer open={activeDrawer === 'desk'} onClose={() => setActiveDrawer(null)} />
       <JournalDrawer open={activeDrawer === 'journal'} onClose={() => setActiveDrawer(null)} />
       <DiaryDrawer open={activeDrawer === 'diary'} onClose={() => setActiveDrawer(null)} />
