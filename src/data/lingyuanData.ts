@@ -1,7 +1,7 @@
 export type StudyMode = 'companion' | 'scholar';
 export type TimeOfDay = 'day' | 'dusk' | 'night';
 export type PlateKey = 'afternoon' | 'study' | 'lamp';
-export type CompanionSectionId = 'top' | 'study' | 'gallery' | 'reference' | 'notes';
+export type CompanionSectionId = 'top' | 'study' | 'gallery' | 'notes';
 export type ScholarSectionId = 'focus-stage' | 'workbench' | 'practice';
 export type SectionId = CompanionSectionId | ScholarSectionId;
 export type AhogeMood = 'happy' | 'focused' | 'shy';
@@ -220,7 +220,7 @@ export const SITE_META = {
 };
 
 /**
- * 视图 A「日常陪伴」专属目录（纯粹展示、档案、画册与碎碎念，无番茄钟与待办）
+ * 视图 A「日常陪伴」专属目录（精准 4 章 00~03：首屏展览、角色档案与互动、深蓝美术馆暗房、书房碎碎念）
  */
 export const COMPANION_SECTIONS: CuratorialSectionMeta[] = [
   {
@@ -238,10 +238,10 @@ export const COMPANION_SECTIONS: CuratorialSectionMeta[] = [
     view: 'companion',
     index: '01',
     enTitle: 'STUDY',
-    zhTitle: '日常互动与纸条',
-    previewSrc: assetUrl('assets/plates/plate-afternoon.png'),
-    whisper: '热可可先放两分钟，桌角可以留一张纸条。',
-    tag: 'DAILY COMPANION',
+    zhTitle: '角色档案与日常互动',
+    previewSrc: assetUrl('assets/reference/turnaround-sheet.webp'),
+    whisper: '热可可先放两分钟，下面也收着三视图和色卡。',
+    tag: 'PROFILE & COMPANION',
   },
   {
     id: 'gallery',
@@ -254,19 +254,9 @@ export const COMPANION_SECTIONS: CuratorialSectionMeta[] = [
     tag: '21 ARCHIVED WORKS',
   },
   {
-    id: 'reference',
-    view: 'companion',
-    index: '03',
-    enTitle: 'REFERENCE',
-    zhTitle: '角色档案与约稿卡',
-    previewSrc: assetUrl('assets/reference/turnaround-sheet.webp'),
-    whisper: '三视图、标准色值和设定原稿都理整齐了。',
-    tag: 'COMMISSION SHEET',
-  },
-  {
     id: 'notes',
     view: 'companion',
-    index: '04',
+    index: '03',
     enTitle: 'NOTES',
     zhTitle: '书房碎碎念',
     previewSrc: assetUrl('assets/plates/plate-lamp.png'),
@@ -811,7 +801,7 @@ export function craftDadNoteReply(noteText: string): StudyDialogue {
   }
 
   return {
-    line: `“${text.length > 26 ? `${text.slice(0, 26)}…` : text}”——盖好今天的日期章，收进 04 NOTES 里了。`,
+    line: `“${text.length > 26 ? `${text.slice(0, 26)}…` : text}”——盖好今天的日期章，收进 03 NOTES 里了。`,
     mood: 'happy',
   };
 }
@@ -1400,7 +1390,7 @@ export async function askLingYuanDesk(question: string): Promise<DeskReply> {
       honestFallback: false,
       opening: '给画师的核心锚点整理好了：',
       body: `1. 比例与年龄：7 岁左右，5～5.5 头身，圆颊儿童比例配极淡斜线腮红。\n2. 色值控制：银白长直发（#F3F4F6）配极淡天蓝/薰衣草挑染（#93C5FD / #C4B5FD）；紫罗兰渐变眼（#6D28D9 → #A855F7）；深藏青开衫（#1E293B）压住明度。\n3. 附件与提醒：附上高清三视图，注明不要科幻发光元素、不要面部编号、不要画成卷毛。`,
-      closing: '往下到 04 REFERENCE 可以直接一键吸色和复制设定原稿。',
+      closing: '切回「日常陪伴」视图的 01 STUDY 就能直接一键吸色和复制设定原稿。',
       timestamp: now,
     };
   }

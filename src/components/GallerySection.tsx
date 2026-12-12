@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { GALLERY_WORKS, type GalleryTab } from '../data/lingyuanData';
 import EditorialSectionHeader from './EditorialSectionHeader';
 import { CloseHairline } from './HairlineDecor';
+import ScrollReveal from './ScrollReveal';
 
 const ARCHIVAL_MAT_IDS = new Set(['ill-03', 'ill-04']);
 
@@ -124,13 +125,7 @@ export default function GallerySection() {
         {/* 左侧美术馆展台 + 右侧 1px 编号索引 / 装裱卡纸贴纸网格 */}
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
           {/* 左侧大展台（微弱射灯光晕 + 1px 细线画框 + 贴纸/浅稿象牙白衬底卡纸） */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.6 }}
-            className="lg:col-span-7"
-          >
+          <ScrollReveal className="lg:col-span-7">
             <div
               role="button"
               tabIndex={0}
@@ -211,16 +206,10 @@ export default function GallerySection() {
               <span>{current.credit}</span>
               <span>{current.date}</span>
             </div>
-          </motion.div>
+          </ScrollReveal>
 
           {/* 右侧：插画集 1px 横线编号索引表 / 贴纸本象牙白装裱卡纸网格 */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.6, delay: 0.08 }}
-            className="lg:col-span-5"
-          >
+          <ScrollReveal delayMs={80} className="lg:col-span-5">
             {tab === 'illustrations' ? (
               <div className="divide-y divide-hairline border-y border-hairline">
                 {items.map((item, idx) => {
@@ -318,7 +307,7 @@ export default function GallerySection() {
                 })}
               </div>
             )}
-          </motion.div>
+          </ScrollReveal>
         </div>
       </div>
 

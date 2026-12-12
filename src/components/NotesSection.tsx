@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   DIARY_ENTRIES,
   type DadNote,
@@ -7,6 +6,7 @@ import {
 } from '../data/lingyuanData';
 import EditorialSectionHeader from './EditorialSectionHeader';
 import { CrosshairMark } from './HairlineDecor';
+import ScrollReveal from './ScrollReveal';
 
 interface NotesSectionProps {
   dadNotes: DadNote[];
@@ -72,7 +72,7 @@ export default function NotesSection({ dadNotes, onScrollTop }: NotesSectionProp
       className="relative mx-auto w-full max-w-[1380px] scroll-mt-20 px-6 pb-20 pt-24 sm:px-10 md:pt-32 lg:px-14"
     >
       <EditorialSectionHeader
-        index="04"
+        index="03"
         spacedEn="NOTES"
         zhTitle="书房碎碎念"
         subtitle="日常笔记、杂记与留下的纸条"
@@ -110,12 +110,10 @@ export default function NotesSection({ dadNotes, onScrollTop }: NotesSectionProp
       ) : (
         <div className="divide-y divide-hairline border-b border-hairline">
           {filtered.map((item, idx) => (
-            <motion.article
+            <ScrollReveal
               key={item.id}
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.48, delay: Math.min(idx * 0.04, 0.2) }}
+              delayMs={Math.min(idx * 40, 200)}
+              offsetY={12}
               className="grid grid-cols-1 gap-4 py-8 md:grid-cols-12 md:gap-8"
             >
               {/* 左栏：日期、天气/邮戳与分类标签 */}
@@ -147,7 +145,7 @@ export default function NotesSection({ dadNotes, onScrollTop }: NotesSectionProp
                   {item.footNote}
                 </p>
               </div>
-            </motion.article>
+            </ScrollReveal>
           ))}
         </div>
       )}
