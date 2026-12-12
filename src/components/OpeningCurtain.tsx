@@ -18,13 +18,18 @@ export default function OpeningCurtain({ onRevealStart }: OpeningCurtainProps) {
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const holdMs = prefersReduced ? 120 : 920;
-    const timer = window.setTimeout(() => {
+    const holdMs = prefersReduced ? 60 : 320;
+    const revealTimer = window.setTimeout(() => {
       onRevealStart();
+    }, prefersReduced ? 0 : 180);
+    const hideTimer = window.setTimeout(() => {
       setVisible(false);
     }, holdMs);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(revealTimer);
+      window.clearTimeout(hideTimer);
+    };
   }, [onRevealStart]);
 
   return (
@@ -34,8 +39,8 @@ export default function OpeningCurtain({ onRevealStart }: OpeningCurtainProps) {
           key="opening-curtain"
           initial={{ y: '0%' }}
           exit={{ y: '-100%' }}
-          transition={{ duration: 0.65, ease: [0.76, 0, 0.24, 1] }}
-          className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-[#FAF8F0] text-[#101828]"
+          transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
+          className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-[#F5F2E9] text-[#121826]"
           aria-hidden="true"
         >
           <div className="flex flex-col items-center gap-6 px-6">

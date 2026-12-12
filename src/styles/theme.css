@@ -8,14 +8,20 @@
 :root,
 [data-theme='day'] {
   --header-height: 62px;
-  --bg-canvas: #faf8f0;
-  --bg-elevated: #f1ecdd;
-  --ink-primary: #101828;
-  --ink-secondary: #263247;
-  --ink-muted: #4b566b;
-  --ink-faint: rgba(16, 24, 40, 0.56);
-  --line-hairline: rgba(16, 24, 40, 0.18);
-  --line-strong: rgba(16, 24, 40, 0.48);
+  /* 三层纸面明度阶梯：底层暖纸 #F5F2E9 → 凸起纸卡 #FBF9F3 → 凹陷输入槽 #ECE7DB */
+  --bg-canvas: #f5f2e9;
+  --bg-paper-card: #fbf9f3;
+  --bg-paper-inset: #ece7db;
+  --bg-elevated: #ece7db;
+  --mat-paper: #fffdf8;
+  /* 高对比出版青黑墨色体系 */
+  --ink-primary: #121826;
+  --ink-secondary: #2b3448;
+  --ink-muted: #4a5568;
+  --ink-faint: #5a657a;
+  /* 暖调极细墨线 */
+  --line-hairline: rgba(20, 26, 41, 0.12);
+  --line-strong: rgba(20, 26, 41, 0.34);
   --accent-blue: #1b3578;
   --accent-violet: #6d4eb0;
   --accent-gold: #a67a2e;
@@ -24,23 +30,26 @@
   --cta-primary-hover: #14285e;
   --cta-primary-ink: #faf8f0;
   --cta-primary-border: #1b3578;
-  --menu-bg: #101828;
-  --menu-ink: #faf8f0;
-  --menu-muted: rgba(250, 248, 240, 0.68);
-  --menu-line: rgba(250, 248, 240, 0.2);
-  --selection-bg: rgba(124, 92, 191, 0.2);
+  --menu-bg: #0e1526;
+  --menu-ink: #f6f3eb;
+  --menu-muted: rgba(246, 243, 235, 0.72);
+  --menu-line: rgba(246, 243, 235, 0.16);
+  --selection-bg: rgba(109, 78, 176, 0.2);
   color-scheme: light;
 }
 
 [data-theme='dusk'] {
-  --bg-canvas: #faf8f0;
-  --bg-elevated: #f1ebf0;
-  --ink-primary: #101828;
-  --ink-secondary: #283247;
-  --ink-muted: #4e566e;
-  --ink-faint: rgba(16, 24, 40, 0.56);
-  --line-hairline: rgba(16, 24, 40, 0.18);
-  --line-strong: rgba(16, 24, 40, 0.48);
+  --bg-canvas: #f5f2e9;
+  --bg-paper-card: #fbf9f4;
+  --bg-paper-inset: #ede7e0;
+  --bg-elevated: #ede7e0;
+  --mat-paper: #fffdf8;
+  --ink-primary: #121826;
+  --ink-secondary: #2b3448;
+  --ink-muted: #4a5568;
+  --ink-faint: #5c657c;
+  --line-hairline: rgba(20, 26, 41, 0.12);
+  --line-strong: rgba(20, 26, 41, 0.34);
   --accent-blue: #1b3578;
   --accent-violet: #6d4eb0;
   --accent-gold: #b8784e;
@@ -49,35 +58,39 @@
   --cta-primary-hover: #14285e;
   --cta-primary-ink: #faf8f0;
   --cta-primary-border: #1b3578;
-  --menu-bg: #101828;
-  --menu-ink: #faf8f0;
-  --menu-muted: rgba(250, 248, 240, 0.68);
-  --menu-line: rgba(250, 248, 240, 0.2);
-  --selection-bg: rgba(124, 92, 191, 0.22);
+  --menu-bg: #0e1526;
+  --menu-ink: #f6f3eb;
+  --menu-muted: rgba(246, 243, 235, 0.72);
+  --menu-line: rgba(246, 243, 235, 0.16);
+  --selection-bg: rgba(109, 78, 176, 0.22);
   color-scheme: light;
 }
 
 [data-theme='night'] {
-  --bg-canvas: #0b1120;
-  --bg-elevated: #141e36;
-  --ink-primary: #f4f6fc;
-  --ink-secondary: #d2dcf0;
-  --ink-muted: #a4b2cb;
-  --ink-faint: rgba(242, 244, 250, 0.58);
-  --line-hairline: rgba(242, 244, 250, 0.2);
-  --line-strong: rgba(242, 244, 250, 0.48);
+  /* 夜晚深蓝绒面阶梯：底层 #080D1A → 表面 #0E1629 → 凹陷 #131D34 */
+  --bg-canvas: #080d1a;
+  --bg-paper-card: #0e1629;
+  --bg-paper-inset: #131d34;
+  --bg-elevated: #141f38;
+  --mat-paper: #0e1629;
+  --ink-primary: #f6f3eb;
+  --ink-secondary: #d4dceb;
+  --ink-muted: #a1afc7;
+  --ink-faint: #8b9bb7;
+  --line-hairline: rgba(246, 243, 235, 0.12);
+  --line-strong: rgba(246, 243, 235, 0.34);
   --accent-blue: #8cb2f5;
   --accent-violet: #b69cf5;
   --accent-gold: #f5d68c;
   --accent-blush: #f2a0b3;
-  --cta-primary-bg: #faf8f0;
+  --cta-primary-bg: #f6f3eb;
   --cta-primary-hover: #dce8ff;
-  --cta-primary-ink: #0b1120;
-  --cta-primary-border: #faf8f0;
-  --menu-bg: #faf8f0;
-  --menu-ink: #101828;
-  --menu-muted: rgba(16, 24, 40, 0.65);
-  --menu-line: rgba(16, 24, 40, 0.18);
+  --cta-primary-ink: #080d1a;
+  --cta-primary-border: #f6f3eb;
+  --menu-bg: #f5f2e9;
+  --menu-ink: #121826;
+  --menu-muted: rgba(18, 24, 38, 0.68);
+  --menu-line: rgba(18, 24, 38, 0.16);
   --selection-bg: rgba(182, 156, 245, 0.28);
   color-scheme: dark;
 }
@@ -451,8 +464,10 @@ html.is-ink-transitioning section {
 /* 白天模式下固定顶栏悬浮在深蓝美术馆上方时自动平滑反色 */
 .header-darkroom-invert {
   --bg-canvas: #0b1120;
-  --bg-elevated: #121b30;
-  --ink-primary: #faf8f0;
+  --bg-paper-card: #0e1629;
+  --bg-paper-inset: #131d34;
+  --bg-elevated: #141f38;
+  --ink-primary: #f6f3eb;
   --ink-secondary: #d5dceb;
   --ink-muted: rgba(250, 248, 240, 0.78);
   --ink-faint: rgba(250, 248, 240, 0.6);
@@ -469,17 +484,43 @@ html.is-ink-transitioning section {
 }
 
 /* ============================================================================
- * 9. 博朗精密仪表按钮、刻度进度轨道与底栏呼吸引导箭头
+ * 9. 博朗精密仪表按钮（墨色扫光 + 按压回弹）、博物馆画卡装裱、左→右墨线下划线与刻度轨
  * ============================================================================ */
 .btn-primary-cobalt {
+  position: relative;
+  overflow: hidden;
   background-color: var(--cta-primary-bg);
   color: var(--cta-primary-ink);
   border: 1px solid var(--cta-primary-border);
   transition:
-    background-color 200ms ease,
-    border-color 200ms ease,
-    color 200ms ease,
-    transform 150ms ease;
+    background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-primary-cobalt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 20%,
+    rgba(255, 253, 248, 0.2) 50%,
+    transparent 80%
+  );
+  transform: translate3d(-125%, 0, 0) skewX(-16deg);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+[data-theme='night'] .btn-primary-cobalt::before {
+  background: linear-gradient(
+    112deg,
+    transparent 20%,
+    rgba(27, 53, 120, 0.16) 50%,
+    transparent 80%
+  );
 }
 
 .btn-primary-cobalt:hover {
@@ -487,8 +528,102 @@ html.is-ink-transitioning section {
   border-color: var(--cta-primary-hover);
 }
 
+.btn-primary-cobalt:hover::before {
+  transform: translate3d(125%, 0, 0) skewX(-16deg);
+}
+
 .btn-primary-cobalt:active {
-  transform: translateY(1px);
+  transform: scale(0.985);
+}
+
+.btn-secondary-press {
+  transition:
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-secondary-press:active {
+  transform: scale(0.985);
+}
+
+/* 文本与导航悬停：1px 墨线从左向右拉出，离开时从右收起 */
+.ink-link-underline {
+  position: relative;
+}
+
+.ink-link-underline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ink-link-underline:hover::after,
+.ink-link-underline:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+/* 博物馆级无酸卡纸装裱盒（白天亮象牙卡纸 + 多层物理阴影 / 夜晚深蓝绒框 + 微弱暖边光） */
+.museum-mat-card {
+  background-color: var(--mat-paper);
+  border: 1px solid rgba(20, 26, 41, 0.1);
+  box-shadow:
+    0 28px 64px -24px rgba(18, 24, 38, 0.16),
+    0 4px 12px -4px rgba(18, 24, 38, 0.06);
+  transition:
+    background-color 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme='night'] .museum-mat-card {
+  background-color: #0e1629;
+  border-color: rgba(246, 243, 235, 0.16);
+  box-shadow:
+    0 28px 64px -20px rgba(2, 5, 14, 0.72),
+    0 0 0 1px rgba(245, 214, 140, 0.08),
+    0 0 42px -12px rgba(248, 224, 168, 0.14);
+}
+
+/* 实体深钴蓝展签带微投影（赋予真实纸条叠层质感） */
+.exhibition-ribbon-elevated {
+  box-shadow: 0 16px 34px -18px rgba(18, 24, 38, 0.42);
+}
+
+[data-theme='night'] .exhibition-ribbon-elevated {
+  box-shadow: 0 18px 36px -16px rgba(0, 4, 14, 0.72);
+}
+
+/* 凹陷输入框聚焦时从左向右滑动的 2px 深钴蓝指示线 */
+.input-focus-rail {
+  position: relative;
+}
+
+.input-focus-rail::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: -1px;
+  height: 2px;
+  background-color: var(--accent-blue);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.input-focus-rail:focus-within::after {
+  transform: scaleX(1);
 }
 
 .braun-ruler-ticks {
@@ -525,5 +660,10 @@ html.is-ink-transitioning section {
   .komorebi-mote,
   .arrow-breathe-down {
     animation: none;
+  }
+  .btn-primary-cobalt::before,
+  .ink-link-underline::after,
+  .input-focus-rail::after {
+    transition: none;
   }
 }

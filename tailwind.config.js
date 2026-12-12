@@ -6,6 +6,9 @@ export default {
       colors: {
         canvas: 'var(--bg-canvas)',
         surface: 'var(--bg-elevated)',
+        'paper-card': 'var(--bg-paper-card)',
+        'paper-inset': 'var(--bg-paper-inset)',
+        'mat-paper': 'var(--mat-paper)',
         ink: {
           DEFAULT: 'var(--ink-primary)',
           secondary: 'var(--ink-secondary)',

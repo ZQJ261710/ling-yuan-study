@@ -27,19 +27,19 @@ export default function PaperGrainAndLight({ timeOfDay }: PaperGrainAndLightProp
         }`}
       />
 
-      {/* 全站美术纸纤维噪点 SVG feTurbulence 覆层 */}
+      {/* 全站哑光棉纸纤维噪点 SVG feTurbulence 覆层（白昼 multiply 0.038 / 夜晚 screen 0.045） */}
       <svg
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-[70] h-full w-full"
         style={{
-          opacity: timeOfDay === 'night' ? 0.042 : 0.036,
+          opacity: timeOfDay === 'night' ? 0.045 : 0.038,
           mixBlendMode: timeOfDay === 'night' ? 'screen' : 'multiply',
         }}
       >
         <filter id="art-paper-fiber-grain">
           <feTurbulence
             type="fractalNoise"
-            baseFrequency="0.82"
+            baseFrequency="0.86"
             numOctaves="3"
             stitchTiles="stitch"
           />
