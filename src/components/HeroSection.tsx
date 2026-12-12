@@ -12,6 +12,7 @@ import {
 } from '../data/lingyuanData';
 import FocusTimerPanel, { formatClock, type FocusTimerPanelProps } from './FocusTimerPanel';
 import { AhogeMoodMark, CloseHairline, CrosshairMark, DiamondAnchorMark } from './HairlineDecor';
+import HeroKomorebiLayer from './HeroKomorebiLayer';
 
 interface HeroSectionProps {
   revealed: boolean;
@@ -116,6 +117,9 @@ export default function HeroSection({
         <CrosshairMark className="absolute bottom-[40px] left-5 h-3 w-3 text-ink-faint sm:left-8" />
         <CrosshairMark className="absolute bottom-[40px] right-5 h-3 w-3 text-ink-faint sm:right-8" />
       </div>
+
+      {/* 1.5 首屏「木漏れ日」晃动窗影与极微悬浮光尘（位于纸面与主视觉/文字之间） */}
+      <HeroKomorebiLayer timeOfDay={timeOfDay} />
 
       {/* 2. Makery 式打散巨型英文骨架 + 独立顶栏带 ARCHIVE NO. 01（严格分区绝不压字） */}
       {!pureMode && (
