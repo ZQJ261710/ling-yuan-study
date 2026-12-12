@@ -124,8 +124,8 @@ export default function GallerySection() {
 
         {/* 左侧美术馆展台 + 右侧 1px 编号索引 / 装裱卡纸贴纸网格 */}
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* 左侧大展台（微弱射灯光晕 + 1px 细线画框 + 贴纸/浅稿象牙白衬底卡纸） */}
-          <ScrollReveal className="lg:col-span-7">
+          {/* 左侧大展台（微弱射灯光晕 + 1px 细线画框 + 遮罩掀开入场） */}
+          <ScrollReveal variant="curtain" className="lg:col-span-7">
             <div
               role="button"
               tabIndex={0}

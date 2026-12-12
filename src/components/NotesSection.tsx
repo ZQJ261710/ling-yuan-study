@@ -160,7 +160,7 @@ export default function NotesSection({ dadNotes, onScrollTop }: NotesSectionProp
         <button
           type="button"
           onClick={onScrollTop}
-          className="border-b border-transparent pb-0.5 text-ink-muted transition-colors hover:border-ink hover:text-ink"
+          className="ink-link-underline pb-0.5 text-ink-muted transition-colors hover:text-ink"
         >
           Back to Top ↑
         </button>

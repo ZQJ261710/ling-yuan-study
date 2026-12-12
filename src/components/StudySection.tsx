@@ -237,8 +237,8 @@ export default function StudySection({
 
       {/* 下段：高清三视图 + 5 组色卡 + 画师避雷 + 完整 System Prompt */}
       <div className="mt-16 grid grid-cols-1 gap-14 border-t border-hairline pt-14 lg:grid-cols-12 lg:gap-16">
-        {/* 左：高清三视图 */}
-        <ScrollReveal className="lg:col-span-6">
+        {/* 左：高清三视图（遮罩掀开 + 博物馆纸卡质感） */}
+        <ScrollReveal variant="curtain" className="lg:col-span-6">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <span className="whitespace-nowrap font-mincho text-xs tracking-[0.18em] text-ink">
               零源高清三视图 · TURNAROUND
@@ -265,14 +265,16 @@ export default function StudySection({
             type="button"
             onClick={() => setZoomOpen(true)}
             aria-label="点击全屏放大零源三视图"
-            className="group relative block w-full overflow-hidden border border-hairline bg-[#FAF8F0] p-3 transition-colors hover:border-hairline-strong"
+            className="museum-mat-card group relative block w-full overflow-hidden p-3.5 transition-all hover:border-hairline-strong"
           >
-            <img
-              src={SITE_META.turnaroundSheet}
-              alt="零源高清角色设定三视图（正面、侧面、背面）"
-              className="w-full object-contain"
-            />
-            <span className="pointer-events-none absolute bottom-3 right-3 border border-[#101828]/25 bg-[#FAF8F0]/90 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#101828]">
+            <div className="bg-[#FFFDF8] p-1.5">
+              <img
+                src={SITE_META.turnaroundSheet}
+                alt="零源高清角色设定三视图（正面、侧面、背面）"
+                className="w-full object-contain"
+              />
+            </div>
+            <span className="pointer-events-none absolute bottom-5 right-5 border border-[#121826]/25 bg-[#FFFDF8]/95 px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.16em] text-[#121826]">
               zoom →
             </span>
           </button>

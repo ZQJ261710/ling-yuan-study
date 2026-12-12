@@ -53,7 +53,6 @@ export function useRevealOnce<T extends HTMLElement = HTMLDivElement>() {
     window.addEventListener('scroll', onScrollOrResize, { passive: true });
     window.addEventListener('resize', onScrollOrResize, { passive: true });
 
-    // 视图切换动画（240ms）结束后再复检一次，防止首屏下方临近区块漏检
     const settleTimer = window.setTimeout(checkRect, 320);
 
     return () => {
@@ -72,13 +71,16 @@ interface ScrollRevealProps {
   className?: string;
   delayMs?: number;
   offsetY?: number;
+  /** curtain：展卡与画幅专属遮罩掀开（clip-path + 16px 上浮） */
+  variant?: 'fade' | 'curtain';
 }
 
 export default function ScrollReveal({
   children,
   className = '',
   delayMs = 0,
-  offsetY = 14,
+  offsetY = 16,
+  variant = 'fade',
 }: ScrollRevealProps) {
   const { ref, visible } = useRevealOnce<HTMLDivElement>();
 
@@ -89,8 +91,14 @@ export default function ScrollReveal({
       style={{
         opacity: visible ? 1 : 0,
         transform: visible ? 'translate3d(0, 0, 0)' : `translate3d(0, ${offsetY}px, 0)`,
-        transitionProperty: 'opacity, transform',
-        transitionDuration: '580ms',
+        clipPath:
+          variant === 'curtain'
+            ? visible
+              ? 'inset(0% 0% 0% 0%)'
+              : 'inset(0% 0% 14% 0%)'
+            : undefined,
+        transitionProperty: variant === 'curtain' ? 'opacity, transform, clip-path' : 'opacity, transform',
+        transitionDuration: variant === 'curtain' ? '740ms' : '600ms',
         transitionDelay: `${delayMs}ms`,
         transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
       }}

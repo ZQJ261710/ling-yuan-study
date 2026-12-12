@@ -119,30 +119,45 @@ export default function FloatingHeader({
 
           <nav
             aria-label="主视图切换"
-            className="hidden items-center border border-hairline-strong bg-canvas/85 whitespace-nowrap sm:flex"
+            className="relative hidden items-center border border-hairline-strong bg-paper-inset/90 whitespace-nowrap sm:flex"
           >
             <button
               type="button"
               onClick={() => onChangeMode('companion')}
               aria-current={mode === 'companion' ? 'page' : undefined}
-              className={`whitespace-nowrap px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
+              className={`relative z-10 whitespace-nowrap px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
                 mode === 'companion'
-                  ? 'bg-ink font-medium text-canvas'
-                  : 'text-ink-secondary hover:bg-surface hover:text-ink'
+                  ? 'font-medium text-canvas'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
+              {mode === 'companion' && (
+                <motion.span
+                  layoutId="header-mode-pill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  className="absolute inset-0 -z-10 bg-ink"
+                />
+              )}
               日常陪伴
             </button>
             <button
               type="button"
               onClick={() => onChangeMode('scholar')}
               aria-current={mode === 'scholar' ? 'page' : undefined}
-              className={`whitespace-nowrap border-l border-hairline-strong px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
+              className={`relative z-10 whitespace-nowrap border-l border-hairline-strong px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
                 mode === 'scholar'
-                  ? 'btn-primary-cobalt border-l-0 font-medium'
-                  : 'text-ink-secondary hover:bg-surface hover:text-ink'
+                  ? 'font-medium text-[var(--cta-primary-ink)]'
+                  : 'text-ink-secondary hover:text-ink'
               }`}
             >
+              {mode === 'scholar' && (
+                <motion.span
+                  layoutId="header-mode-pill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  className="absolute inset-0 -z-10"
+                  style={{ backgroundColor: 'var(--cta-primary-bg)' }}
+                />
+              )}
               小小优等生
             </button>
           </nav>
@@ -176,10 +191,8 @@ export default function FloatingHeader({
               onClick={() => setEnvOpen((v) => !v)}
               aria-expanded={envOpen}
               aria-haspopup="dialog"
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b pb-0.5 text-[13px] tracking-[0.12em] transition-colors ${
-                envOpen
-                  ? 'border-cobalt text-cobalt'
-                  : 'border-transparent text-ink hover:border-ink'
+              className={`ink-link-underline inline-flex items-center gap-1.5 whitespace-nowrap pb-0.5 text-[13px] tracking-[0.12em] transition-colors ${
+                envOpen ? 'text-cobalt' : 'text-ink hover:text-cobalt'
               }`}
             >
               <span className="font-mincho">环境</span>
@@ -198,7 +211,7 @@ export default function FloatingHeader({
                   transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                   role="dialog"
                   aria-label="书房光影与白噪音设置"
-                  className="absolute right-0 top-full mt-3 w-[236px] border border-hairline-strong bg-canvas p-4 text-ink"
+                  className="absolute right-0 top-full mt-3 w-[236px] border border-ink/40 bg-paper-card p-4 text-ink"
                 >
                   {/* 光影设置（保留精确点击坐标墨水扩散） */}
                   <div>
