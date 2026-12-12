@@ -129,31 +129,11 @@ body {
 }
 
 /* ============================================================================
- * 3. 主画片无界融底与统一印刷调色（去拍立得厚框 / 昼夜各自柔边衔接）
+ * 3. 主画片无界融底与统一印刷调色（白天纯 multiply 利落融纸 / 夜晚四边羽化融暗）
  * ============================================================================ */
 .plate-blend-day-ivory {
   mix-blend-mode: multiply;
-  filter: saturate(0.95) contrast(1.02);
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0%, black 4%, black 93%, transparent 100%),
-    linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, transparent 0%, black 4%, black 93%, transparent 100%),
-    linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%);
-  mask-composite: intersect;
-}
-
-.plate-blend-day-cool {
-  filter: saturate(0.92) contrast(1.01);
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0%, black 5%, black 93%, transparent 100%),
-    linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, transparent 0%, black 5%, black 93%, transparent 100%),
-    linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%);
-  mask-composite: intersect;
+  filter: saturate(0.96) contrast(1.02);
 }
 
 .plate-blend-night {
@@ -211,7 +191,7 @@ body {
 }
 
 /* ============================================================================
- * 4. 昼夜环境光影层（余晖晴空紫暖霞微光 / 台灯局部暖金聚光晕）
+ * 4. 昼夜环境光影层（余晖晴空紫浅橘边角光 / 台灯局部聚光晕）
  * ============================================================================ */
 .atmosphere-dusk-wash {
   background:
