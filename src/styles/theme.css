@@ -2,274 +2,330 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --desk-top: #32261e;
-  --desk-mid: #271e17;
-  --desk-deep: #1b1510;
-  --cover-navy: #1e293b;
-  --cover-navy-edge: #28354b;
-  --paper-ground: #fefce8;
-  --paper-sheet: #fffdf5;
-  --paper-warm: #f7f3e3;
-  --paper-edge: #e9e0c9;
-  --ink: #1e293b;
-  --ink-soft: #28354b;
-  --ink-muted: #5b6779;
-  --ink-line: rgba(30, 41, 59, 0.2);
-  --ink-line-soft: rgba(30, 41, 59, 0.11);
-  --accent: #6d28d9;
-  --accent-bright: #a855f7;
-  --sky-accent: #93c5fd;
-  --lavender-accent: #c4b5fd;
-  --blush-accent: #fda4af;
+/* ============================================================================
+ * 1. 全局昼夜极性反转色盘（象牙白美术纸 ↔ 午夜靛蓝黑台灯）
+ * ============================================================================ */
+:root,
+[data-theme='day'] {
+  --bg-canvas: #faf8f0;
+  --bg-elevated: #f3efe2;
+  --ink-primary: #101828;
+  --ink-secondary: #2c384e;
+  --ink-muted: #5c687e;
+  --ink-faint: rgba(16, 24, 40, 0.34);
+  --line-hairline: rgba(16, 24, 40, 0.16);
+  --line-strong: rgba(16, 24, 40, 0.42);
+  --accent-blue: #4f75c2;
+  --accent-violet: #7c5cbf;
+  --accent-gold: #b88b3b;
+  --accent-blush: #df8298;
+  --menu-bg: #101828;
+  --menu-ink: #faf8f0;
+  --menu-muted: rgba(250, 248, 240, 0.62);
+  --menu-line: rgba(250, 248, 240, 0.18);
+  --selection-bg: rgba(124, 92, 191, 0.2);
+  color-scheme: light;
 }
 
-[data-time-of-day='dusk'] {
-  --desk-top: #2f221d;
-  --desk-mid: #231a18;
-  --desk-deep: #171212;
-  --paper-ground: #fcf7e6;
-  --paper-sheet: #fffcf3;
-  --paper-warm: #f6eedc;
+[data-theme='dusk'] {
+  --bg-canvas: #faf8f0;
+  --bg-elevated: #f3eef0;
+  --ink-primary: #101828;
+  --ink-secondary: #2d374e;
+  --ink-muted: #5f6780;
+  --ink-faint: rgba(16, 24, 40, 0.34);
+  --line-hairline: rgba(16, 24, 40, 0.16);
+  --line-strong: rgba(16, 24, 40, 0.42);
+  --accent-blue: #5273c4;
+  --accent-violet: #7c5cbf;
+  --accent-gold: #c9865b;
+  --accent-blush: #e2869a;
+  --menu-bg: #101828;
+  --menu-ink: #faf8f0;
+  --menu-muted: rgba(250, 248, 240, 0.62);
+  --menu-line: rgba(250, 248, 240, 0.18);
+  --selection-bg: rgba(124, 92, 191, 0.22);
+  color-scheme: light;
 }
 
-[data-time-of-day='night'] {
-  --desk-top: #1c1d24;
-  --desk-mid: #15171e;
-  --desk-deep: #0e1017;
-  /* Paper stays crisp warm ivory — illuminated by the localized radial desk lamp rather than a muddy full-screen yellow tint */
-  --paper-ground: #fbf7e6;
-  --paper-sheet: #fffdf5;
-  --paper-warm: #f4eedc;
+[data-theme='night'] {
+  --bg-canvas: #0b1120;
+  --bg-elevated: #121a2e;
+  --ink-primary: #f2f4fa;
+  --ink-secondary: #cbd5e7;
+  --ink-muted: #8f9cb6;
+  --ink-faint: rgba(242, 244, 250, 0.32);
+  --line-hairline: rgba(242, 244, 250, 0.16);
+  --line-strong: rgba(242, 244, 250, 0.42);
+  --accent-blue: #8cb2f5;
+  --accent-violet: #b69cf5;
+  --accent-gold: #f5d68c;
+  --accent-blush: #f2a0b3;
+  --menu-bg: #faf8f0;
+  --menu-ink: #101828;
+  --menu-muted: rgba(16, 24, 40, 0.58);
+  --menu-line: rgba(16, 24, 40, 0.16);
+  --selection-bg: rgba(182, 156, 245, 0.28);
+  color-scheme: dark;
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
-  margin: 0;
-  padding: 0;
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  transition: background-color 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 680ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body {
+  min-height: 100dvh;
+  margin: 0;
+  overflow-x: hidden;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
   font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  color: var(--ink);
-  background-color: var(--desk-deep);
-  -webkit-font-smoothing: antialiased;
+  transition: background-color 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 680ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Deep walnut / navy-tinted wooden study desk backdrop */
-.walnut-desk {
-  background-color: var(--desk-mid);
-  background-image:
-    radial-gradient(ellipse 85% 75% at 50% 48%, rgba(255, 240, 210, 0.055), transparent 68%),
-    radial-gradient(ellipse 100% 100% at 50% 50%, transparent 55%, rgba(8, 6, 4, 0.56) 100%),
-    repeating-linear-gradient(
-      92deg,
-      rgba(255, 244, 224, 0.018) 0px,
-      rgba(255, 244, 224, 0.018) 2px,
-      transparent 2px,
-      transparent 16px,
-      rgba(10, 7, 4, 0.045) 16px,
-      rgba(10, 7, 4, 0.045) 19px
-    ),
-    linear-gradient(180deg, var(--desk-top) 0%, var(--desk-mid) 52%, var(--desk-deep) 100%);
-  transition: background-color 650ms ease;
+::selection {
+  background: var(--selection-bg);
+  color: var(--ink-primary);
 }
 
-/* Hardcover dark-navy cloth bookboard casing beneath the paper block */
-.hardcover-board {
-  background: linear-gradient(180deg, var(--cover-navy-edge) 0%, var(--cover-navy) 100%);
-  box-shadow:
-    0 32px 68px -18px rgba(4, 3, 2, 0.72),
-    0 12px 28px -8px rgba(4, 3, 2, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
+/* 仅桌面精细指针设备启用自定义墨点光标时隐藏原生箭头 */
+@media (pointer: fine) and (hover: hover) {
+  body.has-custom-cursor,
+  body.has-custom-cursor a,
+  body.has-custom-cursor button,
+  body.has-custom-cursor [role='button'] {
+    cursor: none !important;
+  }
 
-/* Multi-layered stacked paper page edges (left, right, and bottom thickness) */
-.paper-block {
-  background-color: var(--paper-ground);
-  box-shadow:
-    -3px 0 0 0 #f2ead5,
-    -4px 0 0 0 rgba(30, 41, 59, 0.22),
-    -7px 0 0 0 #e9dfc6,
-    -8px 0 0 0 rgba(30, 41, 59, 0.2),
-    3px 0 0 0 #f2ead5,
-    4px 0 0 0 rgba(30, 41, 59, 0.22),
-    7px 0 0 0 #e9dfc6,
-    8px 0 0 0 rgba(30, 41, 59, 0.2),
-    0 3px 0 0 #f1e8d2,
-    0 4px 0 0 rgba(30, 41, 59, 0.22),
-    0 7px 0 0 #e6dbc0,
-    0 8px 0 0 rgba(30, 41, 59, 0.24),
-    0 14px 24px -10px rgba(15, 12, 8, 0.45);
-}
-
-/* Subtle SVG handmade cotton-paper grain across pages */
-.paper-grain-layer {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.62 0 0 0 0.22  0 0.56 0 0 0.18  0 0 0.46 0 0.12  0 0 0 0.048 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23grain)'/%3E%3C/svg%3E");
-}
-
-/* Realistic 3D center book spine crease gradient */
-.book-spine-3d {
-  background: linear-gradient(
-    90deg,
-    rgba(68, 48, 30, 0) 0%,
-    rgba(68, 48, 30, 0.04) 24%,
-    rgba(56, 38, 22, 0.13) 45%,
-    rgba(30, 22, 16, 0.22) 49.5%,
-    rgba(255, 253, 245, 0.52) 51.5%,
-    rgba(68, 48, 30, 0.09) 62%,
-    rgba(68, 48, 30, 0.03) 78%,
-    rgba(68, 48, 30, 0) 100%
-  );
-}
-
-/* Physical turning paper leaf faces (front & back of a real cotton-paper sheet) */
-.page-leaf-face {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.page-leaf-front-fwd {
-  background:
-    linear-gradient(
-      90deg,
-      rgba(74, 54, 34, 0.14) 0%,
-      rgba(255, 253, 245, 0.96) 10%,
-      #fefce8 68%,
-      #f6efdb 94%,
-      rgba(74, 54, 34, 0.12) 100%
-    );
-}
-
-.page-leaf-back-fwd {
-  transform: rotateY(180deg);
-  background:
-    linear-gradient(
-      270deg,
-      rgba(74, 54, 34, 0.14) 0%,
-      rgba(255, 253, 245, 0.96) 10%,
-      #fefce8 68%,
-      #f5eed8 94%,
-      rgba(74, 54, 34, 0.12) 100%
-    );
-}
-
-.page-leaf-front-bwd {
-  background:
-    linear-gradient(
-      270deg,
-      rgba(74, 54, 34, 0.14) 0%,
-      rgba(255, 253, 245, 0.96) 10%,
-      #fefce8 68%,
-      #f6efdb 94%,
-      rgba(74, 54, 34, 0.12) 100%
-    );
-}
-
-.page-leaf-back-bwd {
-  transform: rotateY(180deg);
-  background:
-    linear-gradient(
-      90deg,
-      rgba(74, 54, 34, 0.14) 0%,
-      rgba(255, 253, 245, 0.96) 10%,
-      #fefce8 68%,
-      #f5eed8 94%,
-      rgba(74, 54, 34, 0.12) 100%
-    );
-}
-
-/* Dangling dark-navy velvet ribbon bookmark with dovetail tail */
-.velvet-ribbon {
-  background: linear-gradient(90deg, #162032 0%, #24324a 45%, #1a263a 100%);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
-  box-shadow: 0 8px 14px -4px rgba(5, 8, 16, 0.55);
-}
-
-/* Warm cream card-stock picture mount */
-.plate-mat {
-  background-color: var(--paper-sheet);
-  border: 1px solid var(--ink-line);
-  box-shadow:
-    0 16px 32px -18px rgba(74, 52, 32, 0.26),
-    0 3px 8px -3px rgba(74, 52, 32, 0.1);
-}
-
-/* Subtle horizontal ruled notebook lines */
-.ruled-sheet {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 29px,
-    rgba(30, 41, 59, 0.075) 29px,
-    rgba(30, 41, 59, 0.075) 30px
-  );
-  background-position-y: 8px;
-}
-
-/* Folded corner quiz card */
-.folded-quiz-card {
-  position: relative;
-  background-color: var(--paper-sheet);
-  border: 1px solid var(--ink-line);
-}
-.folded-quiz-card::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 14px;
-  height: 14px;
-  background: linear-gradient(225deg, var(--paper-ground) 48%, rgba(30, 41, 59, 0.2) 50%, var(--paper-warm) 52%);
-  pointer-events: none;
-}
-
-/* Folded secret letter crease */
-.letter-crease {
-  background: linear-gradient(
-    180deg,
-    rgba(94, 72, 46, 0) 0%,
-    rgba(94, 72, 46, 0.09) 49%,
-    rgba(255, 253, 245, 0.85) 51%,
-    rgba(94, 72, 46, 0) 100%
-  );
-}
-
-/* Vertical Japanese serif bookmark text */
-.bookmark-vertical {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  letter-spacing: 0.22em;
-}
-
-/* Hover-revealed diamond anchors inside the left plate */
-.study-stage .stage-anchor {
-  opacity: 0;
-  transition: opacity 260ms ease, transform 220ms ease;
-}
-.study-stage:hover .stage-anchor,
-.study-stage:focus-within .stage-anchor {
-  opacity: 0.94;
-}
-@media (hover: none) {
-  .study-stage .stage-anchor {
-    opacity: 0.65;
+  body.has-custom-cursor input,
+  body.has-custom-cursor textarea {
+    cursor: text !important;
   }
 }
 
-/* Subtle scrollbars inside right-page lists only */
-.paper-scroll::-webkit-scrollbar {
+/* ============================================================================
+ * 2. 花谱风纵排明朝体 & 印刷排版辅助类
+ * ============================================================================ */
+.vertical-poem {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.34em;
+  line-height: 1.9;
+}
+
+.hairline-x {
+  background-color: var(--line-hairline);
+  height: 1px;
+}
+
+.hairline-y {
+  background-color: var(--line-hairline);
+  width: 1px;
+}
+
+/* ============================================================================
+ * 3. 主画片无界融底与统一印刷调色（去拍立得厚框 / 昼夜各自柔边衔接）
+ * ============================================================================ */
+.plate-blend-day-ivory {
+  mix-blend-mode: multiply;
+  filter: saturate(0.95) contrast(1.02);
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0%, black 4%, black 93%, transparent 100%),
+    linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, black 4%, black 93%, transparent 100%),
+    linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.plate-blend-day-cool {
+  filter: saturate(0.92) contrast(1.01);
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0%, black 5%, black 93%, transparent 100%),
+    linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, black 5%, black 93%, transparent 100%),
+    linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.plate-blend-night {
+  filter: brightness(0.86) contrast(1.05) saturate(0.92);
+  -webkit-mask-image:
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.55) 7%,
+      rgba(0, 0, 0, 1) 16%,
+      rgba(0, 0, 0, 1) 82%,
+      rgba(0, 0, 0, 0.55) 92%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to right,
+      transparent 0%,
+      rgba(0, 0, 0, 0.55) 7%,
+      rgba(0, 0, 0, 1) 16%,
+      rgba(0, 0, 0, 1) 84%,
+      rgba(0, 0, 0, 0.55) 93%,
+      transparent 100%
+    );
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.55) 7%,
+      rgba(0, 0, 0, 1) 16%,
+      rgba(0, 0, 0, 1) 82%,
+      rgba(0, 0, 0, 0.55) 92%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to right,
+      transparent 0%,
+      rgba(0, 0, 0, 0.55) 7%,
+      rgba(0, 0, 0, 1) 16%,
+      rgba(0, 0, 0, 1) 84%,
+      rgba(0, 0, 0, 0.55) 93%,
+      transparent 100%
+    );
+  mask-composite: intersect;
+}
+
+/* 滚动后顶部极轻纸面渐隐遮罩（保持无底框漂浮感同时防正文与顶栏撞字） */
+.header-scroll-fade {
+  background: linear-gradient(
+    to bottom,
+    var(--bg-canvas) 0%,
+    var(--bg-canvas) 56%,
+    transparent 100%
+  );
+}
+
+/* ============================================================================
+ * 4. 昼夜环境光影层（余晖晴空紫暖霞微光 / 台灯局部暖金聚光晕）
+ * ============================================================================ */
+.atmosphere-dusk-wash {
+  background:
+    radial-gradient(
+      52% 48% at 92% 8%,
+      rgba(124, 92, 191, 0.1) 0%,
+      rgba(124, 92, 191, 0.03) 48%,
+      transparent 76%
+    ),
+    radial-gradient(
+      46% 42% at 8% 88%,
+      rgba(235, 166, 138, 0.11) 0%,
+      rgba(235, 166, 138, 0.035) 52%,
+      transparent 78%
+    );
+}
+
+.atmosphere-night-lamp {
+  background:
+    radial-gradient(
+      54% 58% at 64% 16%,
+      rgba(255, 224, 152, 0.17) 0%,
+      rgba(246, 206, 126, 0.075) 36%,
+      rgba(124, 92, 191, 0.04) 62%,
+      transparent 84%
+    ),
+    radial-gradient(
+      40% 38% at 32% 42%,
+      rgba(140, 178, 245, 0.07) 0%,
+      transparent 72%
+    );
+}
+
+/* ============================================================================
+ * 5. 首屏底部无间断跑马灯 & 细线微动效
+ * ============================================================================ */
+@keyframes editorial-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: editorial-marquee 42s linear infinite;
+}
+
+.marquee-shell:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes scroll-line-drop {
+  0% {
+    transform: scaleY(0);
+    transform-origin: top;
+    opacity: 0;
+  }
+  40% {
+    transform: scaleY(1);
+    transform-origin: top;
+    opacity: 1;
+  }
+  60% {
+    transform: scaleY(1);
+    transform-origin: bottom;
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(0);
+    transform-origin: bottom;
+    opacity: 0;
+  }
+}
+
+.scroll-hairline-anim {
+  animation: scroll-line-drop 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+/* 细横线信纸输入框底纹 */
+.letter-crease {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(16, 24, 40, 0.05) 48%,
+    rgba(255, 255, 255, 0.25) 52%,
+    transparent 100%
+  );
+}
+
+/* 极细滚动条 */
+::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
-.paper-scroll::-webkit-scrollbar-track {
+::-webkit-scrollbar-track {
   background: transparent;
 }
-.paper-scroll::-webkit-scrollbar-thumb {
-  background: rgba(30, 41, 59, 0.18);
+::-webkit-scrollbar-thumb {
+  background: var(--line-hairline);
 }
-.paper-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(30, 41, 59, 0.34);
+::-webkit-scrollbar-thumb:hover {
+  background: var(--line-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .marquee-track,
+  .scroll-hairline-anim {
+    animation: none;
+  }
 }

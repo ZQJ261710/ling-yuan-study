@@ -16,7 +16,7 @@ export function AhogeMoodMark({ mood }: { mood: AhogeMood }) {
       <motion.path
         d={pathByMood[mood]}
         fill="none"
-        stroke={mood === 'shy' ? '#FDA4AF' : '#6D28D9'}
+        stroke={mood === 'shy' ? 'var(--accent-blush)' : 'var(--accent-violet)'}
         strokeWidth="1.35"
         strokeLinecap="round"
         initial={false}
@@ -28,9 +28,22 @@ export function AhogeMoodMark({ mood }: { mood: AhogeMood }) {
 }
 
 /**
- * 画片内极简 1px 细线菱形互动锚点（克制无发光）
+ * 画片内极简 1px 细线菱形互动锚点（昼夜极性自适应）
  */
-export function DiamondAnchorMark({ active }: { active?: boolean }) {
+export function DiamondAnchorMark({ active, night }: { active?: boolean; night?: boolean }) {
+  const strokeColor = active
+    ? 'var(--accent-violet)'
+    : night
+      ? 'rgba(242, 244, 250, 0.88)'
+      : '#101828';
+  const fillColor = active
+    ? night
+      ? 'rgba(182, 156, 245, 0.28)'
+      : 'rgba(124, 92, 191, 0.22)'
+    : night
+      ? 'rgba(11, 17, 32, 0.62)'
+      : 'rgba(250, 248, 240, 0.82)';
+
   return (
     <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden="true">
       <rect
@@ -39,11 +52,11 @@ export function DiamondAnchorMark({ active }: { active?: boolean }) {
         width="9.9"
         height="9.9"
         transform="rotate(45 10 3)"
-        fill={active ? 'rgba(109, 40, 217, 0.24)' : 'rgba(255, 253, 245, 0.8)'}
-        stroke={active ? '#6D28D9' : '#1E293B'}
+        fill={fillColor}
+        stroke={strokeColor}
         strokeWidth="1"
       />
-      <circle cx="10" cy="10" r="1.5" fill={active ? '#6D28D9' : '#1E293B'} />
+      <circle cx="10" cy="10" r="1.45" fill={strokeColor} />
     </svg>
   );
 }
@@ -53,11 +66,13 @@ export function DiamondAnchorMark({ active }: { active?: boolean }) {
  */
 export function AudioWaveBars({ active }: { active: boolean }) {
   return (
-    <span className="inline-flex h-3 items-end gap-[2px]" aria-hidden="true">
+    <span className="inline-flex h-3 items-end gap-[2.5px]" aria-hidden="true">
       {[0, 1, 2].map((i) => (
         <motion.span
           key={i}
-          className={`block w-[1.25px] ${active ? 'bg-nebula-deep' : 'bg-ink/30'}`}
+          className={`block w-[1.2px] transition-colors duration-300 ${
+            active ? 'bg-nebula' : 'bg-ink-faint'
+          }`}
           animate={
             active
               ? {
@@ -82,28 +97,20 @@ export function AudioWaveBars({ active }: { active: boolean }) {
 }
 
 /**
- * 复古相角（1px 单色细线折角，用于画册左页装裱）
+ * 建筑排版极细十字准星（+）
  */
-export function VintagePhotoCorners() {
+export function CrosshairMark({ className = 'h-3 w-3' }: { className?: string }) {
   return (
-    <>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-1 -top-1 h-3.5 w-3.5 border-l-[1.5px] border-t-[1.5px] border-ink/50"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-1 -top-1 h-3.5 w-3.5 border-r-[1.5px] border-t-[1.5px] border-ink/50"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-1 -left-1 h-3.5 w-3.5 border-b-[1.5px] border-l-[1.5px] border-ink/50"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-1 -right-1 h-3.5 w-3.5 border-b-[1.5px] border-r-[1.5px] border-ink/50"
-      />
-    </>
+    <svg
+      viewBox="0 0 12 12"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="0.9"
+      aria-hidden="true"
+    >
+      <path d="M6 0.5V11.5M0.5 6H11.5" />
+    </svg>
   );
 }
 
@@ -114,7 +121,7 @@ export function CloseHairline({ className = 'h-3.5 w-3.5' }: { className?: strin
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.2"
+      strokeWidth="1.15"
       aria-hidden="true"
     >
       <path d="M3 3L13 13M13 3L3 13" strokeLinecap="square" />
@@ -129,7 +136,7 @@ export function CheckHairline({ className = 'h-3.5 w-3.5' }: { className?: strin
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.3"
+      strokeWidth="1.25"
       aria-hidden="true"
     >
       <path d="M3 8.5L6.5 12L13.5 4.5" strokeLinecap="square" />
@@ -144,7 +151,7 @@ export function CopyHairline({ className = 'h-3.5 w-3.5' }: { className?: string
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.15"
+      strokeWidth="1.1"
       aria-hidden="true"
     >
       <rect x="5.5" y="5.5" width="7.5" height="7.5" />

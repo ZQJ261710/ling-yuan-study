@@ -4,43 +4,29 @@ export default {
   theme: {
     extend: {
       colors: {
-        paper: {
-          base: '#FEFCE8',
-          ground: '#FEFCE8',
-          light: '#FFFDF5',
-          sheet: '#FFFDF5',
-          warm: '#F7F3E3',
-          edge: '#E9E0C9',
-          tint: '#F1EAD6',
-          line: '#DDD2B8',
-        },
+        canvas: 'var(--bg-canvas)',
+        surface: 'var(--bg-elevated)',
         ink: {
-          DEFAULT: '#1E293B',
-          soft: '#28354B',
-          muted: '#5B6779',
-          faint: '#8D95A2',
+          DEFAULT: 'var(--ink-primary)',
+          secondary: 'var(--ink-secondary)',
+          muted: 'var(--ink-muted)',
+          faint: 'var(--ink-faint)',
         },
-        nebula: {
-          deep: '#6D28D9',
-          bright: '#A855F7',
-          wash: '#F3EEFC',
+        hairline: {
+          DEFAULT: 'var(--line-hairline)',
+          strong: 'var(--line-strong)',
         },
-        highlight: {
-          sky: '#93C5FD',
-          lavender: '#C4B5FD',
-        },
-        blush: {
-          DEFAULT: '#FDA4AF',
-          wash: '#FDF0EE',
-        },
-        hair: {
-          silver: '#F3F4F6',
-          pearl: '#FFFFFF',
-        },
+        cobalt: 'var(--accent-blue)',
+        nebula: 'var(--accent-violet)',
+        lampgold: 'var(--accent-gold)',
+        blush: 'var(--accent-blush)',
       },
       fontFamily: {
-        serif: ['"Noto Serif SC"', '"Songti SC"', '"STSong"', 'Georgia', 'serif'],
+        display: ['"Cormorant Garamond"', '"Shippori Mincho"', 'Georgia', 'serif'],
+        mincho: ['"Shippori Mincho"', '"Noto Serif SC"', '"Songti SC"', 'serif'],
+        serif: ['"Noto Serif SC"', '"Shippori Mincho"', '"Songti SC"', 'Georgia', 'serif'],
         sans: ['"Noto Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', 'system-ui', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
         hand: ['"Ma Shan Zheng"', '"Kaiti SC"', '"KaiTi"', '"Noto Serif SC"', 'cursive'],
       },
     },
