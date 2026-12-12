@@ -72,7 +72,7 @@ export default function NotesSection({ dadNotes, onScrollTop }: NotesSectionProp
       className="relative mx-auto w-full max-w-[1380px] scroll-mt-20 px-6 pb-20 pt-24 sm:px-10 md:pt-32 lg:px-14"
     >
       <EditorialSectionHeader
-        index="05"
+        index="04"
         spacedEn="NOTES"
         zhTitle="书房碎碎念"
         subtitle="日常笔记、杂记与留下的纸条"

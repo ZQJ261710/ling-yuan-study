@@ -1,28 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  DAILY_QUIZZES,
   DESK_PROP_ACTIONS,
   INITIAL_DESK_TASKS,
   INITIAL_DIALOGUES,
-  buildGoalBreakdownLine,
+  POMODORO_SCHEMES,
+  POMODORO_WHISPERS,
   craftDadNoteReply,
   getInitialTimeOfDay,
   getTodayDateKey,
-  getTodayQuizIndex,
   type AmbientSoundKey,
   type DadNote,
   type DeskItemKey,
   type DeskTask,
   type EasterEggKey,
   type FocusDailyStats,
+  type FocusLedgerEntry,
   type PlateKey,
-  type ScholarActionKey,
+  type PomodoroPhase,
+  type PomodoroSchemeKey,
   type SectionId,
   type StudyDialogue,
   type StudyMode,
   type TimeOfDay,
 } from './data/lingyuanData';
-import { disposeStudyAudio, playFocusChime, setAmbientSound } from './utils/studyAudio';
+import {
+  disposeStudyAudio,
+  playBreakCompleteChime,
+  playFocusCompleteChime,
+  setAmbientSound,
+} from './utils/studyAudio';
 import {
   runInkSpreadTransition,
   type InkTransitionOrigin,
@@ -30,12 +37,14 @@ import {
 import CustomInkCursor from './components/CustomInkCursor';
 import CuratorialMenuOverlay from './components/CuratorialMenuOverlay';
 import FloatingHeader from './components/FloatingHeader';
-import { formatClock, type FocusPresetKey } from './components/FocusTimerPanel';
+import FocusStageHero, { formatPomodoroClock } from './components/FocusStageHero';
 import GallerySection from './components/GallerySection';
 import HeroSection from './components/HeroSection';
+import ImmersiveFocusOverlay from './components/ImmersiveFocusOverlay';
 import NotesSection from './components/NotesSection';
 import OpeningCurtain from './components/OpeningCurtain';
 import PaperGrainAndLight from './components/PaperGrainAndLight';
+import PracticeSection from './components/PracticeSection';
 import ReferenceSection from './components/ReferenceSection';
 import SecretLetterModal from './components/SecretLetterModal';
 import StudySection from './components/StudySection';
@@ -46,11 +55,20 @@ const TASKS_STORAGE_KEY = 'lingyuan_desk_tasks_v1';
 const FOCUS_STATS_STORAGE_KEY = 'lingyuan_focus_stats_v1';
 const DEFAULT_PAGE_TITLE = 'LING YUAN — 零源的书房';
 
-const PRESET_SECONDS: Record<FocusPresetKey, number> = {
-  '25': 25 * 60,
-  '45': 45 * 60,
-  '5': 5 * 60,
-};
+function formatNowHHMM(date: Date = new Date()): string {
+  return date.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function getPhaseSeconds(scheme: PomodoroSchemeKey, phase: PomodoroPhase): number {
+  const cfg = POMODORO_SCHEMES[scheme];
+  if (phase === 'focus') return cfg.focusMinutes * 60;
+  if (phase === 'shortBreak') return cfg.shortBreakMinutes * 60;
+  return cfg.longBreakMinutes * 60;
+}
 
 function readTodayFocusStats(): FocusDailyStats {
   const today = getTodayDateKey();
@@ -63,32 +81,51 @@ function readTodayFocusStats(): FocusDailyStats {
           date: today,
           sessions: typeof parsed.sessions === 'number' ? parsed.sessions : 0,
           totalMinutes: typeof parsed.totalMinutes === 'number' ? parsed.totalMinutes : 0,
+          entries: Array.isArray(parsed.entries) ? (parsed.entries as FocusLedgerEntry[]) : [],
         };
       }
     }
   } catch {
     // ignore storage errors
   }
-  return { date: today, sessions: 0, totalMinutes: 0 };
+  return { date: today, sessions: 0, totalMinutes: 0, entries: [] };
+}
+
+function readStoredTasks(): DeskTask[] {
+  try {
+    const saved = localStorage.getItem(TASKS_STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved) as Partial<DeskTask>[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((t, i) => ({
+          id: t.id ?? `task-migrated-${i}`,
+          text: t.text ?? '',
+          done: Boolean(t.done),
+          priority: t.priority === 'focus' ? 'focus' : 'normal',
+          pomodoros: typeof t.pomodoros === 'number' ? t.pomodoros : 0,
+        }));
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return INITIAL_DESK_TASKS;
 }
 
 export default function App() {
   const [revealed, setRevealed] = useState(false);
 
-  // 严格双轴正交控制：
-  // 1) timeOfDay（右上角）：仅首次打开按本地时间初始化，之后全由用户切换光影与昼夜反色
-  // 2) mode（左上角）：控制日常陪伴 / 小小优等生，自动推导主画片与互动工具组
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(() => getInitialTimeOfDay());
+  // 两套彻底分离的主视图 + 全局共享光影与白噪音
   const [mode, setMode] = useState<StudyMode>('companion');
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(() => getInitialTimeOfDay());
   const [ambientSound, setAmbientSoundState] = useState<AmbientSoundKey>('mute');
   const [pureMode, setPureMode] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [overDarkSection, setOverDarkSection] = useState(false);
+  const [immersiveOpen, setImmersiveOpen] = useState(false);
 
-  // 由双轴正交唯一推导当前主画片
-  const activePlate: PlateKey =
-    mode === 'scholar' ? 'study' : timeOfDay === 'night' ? 'lamp' : 'afternoon';
-
+  // 日常陪伴状态
+  const companionPlate: PlateKey = timeOfDay === 'night' ? 'lamp' : 'afternoon';
   const [dialogue, setDialogue] = useState<StudyDialogue>(() => {
     const initTime = getInitialTimeOfDay();
     return initTime === 'night'
@@ -98,15 +135,10 @@ export default function App() {
         : INITIAL_DIALOGUES.companionDay;
   });
   const [heroWhisper, setHeroWhisper] = useState<StudyDialogue | null>(null);
-
   const [secretOpen, setSecretOpen] = useState(false);
   const [secretIndex, setSecretIndex] = useState(0);
 
-  // 01 STUDY 每日一题状态提升，便于优等生「抽一道题」直接联动刷新
-  const [quizIdx, setQuizIdx] = useState(() => getTodayQuizIndex());
-  const [selectedQuizOption, setSelectedQuizOption] = useState<number | null>(null);
-
-  // 爸爸的纸条持久化（01 STUDY ↔ 05 NOTES）
+  // 爸爸的纸条（日常陪伴 01 STUDY ↔ 04 NOTES）
   const [dadNotes, setDadNotes] = useState<DadNote[]>(() => {
     try {
       const saved = localStorage.getItem(DAD_NOTES_STORAGE_KEY);
@@ -121,45 +153,60 @@ export default function App() {
   });
   const [lastNoteReceipt, setLastNoteReceipt] = useState<DadNote | null>(null);
 
-  // 待办清单持久化（首屏专注计时目标 ↔ 03 WORKBENCH 双向同步）
-  const [tasks, setTasks] = useState<DeskTask[]>(() => {
-    try {
-      const saved = localStorage.getItem(TASKS_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as DeskTask[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return INITIAL_DESK_TASKS;
+  // 小小优等生：双向同步任务清单 + 四轮番茄钟系统
+  const [tasks, setTasks] = useState<DeskTask[]>(() => readStoredTasks());
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(() => {
+    const initial = readStoredTasks();
+    const firstFocus = initial.find((t) => !t.done && t.priority === 'focus');
+    return firstFocus?.id ?? initial.find((t) => !t.done)?.id ?? initial[0]?.id ?? null;
   });
 
-  const [activeGoalTaskId, setActiveGoalTaskId] = useState<string | null>(() => {
-    const focusTask = INITIAL_DESK_TASKS.find((t) => !t.done && t.priority === 'focus');
-    return focusTask?.id ?? INITIAL_DESK_TASKS[0]?.id ?? null;
-  });
-
-  const activeGoalTask = useMemo(() => {
-    if (activeGoalTaskId) {
-      const exact = tasks.find((t) => t.id === activeGoalTaskId);
-      if (exact) return exact;
+  const activeTask = useMemo(() => {
+    if (activeTaskId) {
+      const found = tasks.find((t) => t.id === activeTaskId);
+      if (found) return found;
     }
-    return tasks.find((t) => !t.done && t.priority === 'focus') ?? tasks.find((t) => !t.done) ?? tasks[0] ?? null;
-  }, [tasks, activeGoalTaskId]);
+    return tasks.find((t) => !t.done) ?? tasks[0] ?? null;
+  }, [tasks, activeTaskId]);
 
-  // 专注计时器状态（25m / 45m / 5m 休息 + 自然日 localStorage 累计 + 细雨联动）
-  const [focusPreset, setFocusPreset] = useState<FocusPresetKey>('25');
-  const [secondsLeft, setSecondsLeft] = useState<number>(PRESET_SECONDS['25']);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [rainLinked, setRainLinked] = useState(false);
+  const [scheme, setScheme] = useState<PomodoroSchemeKey>('25-5');
+  const [phase, setPhase] = useState<PomodoroPhase>('focus');
+  const [cycleCompleted, setCycleCompleted] = useState<number>(0);
+  const [secondsLeft, setSecondsLeft] = useState<number>(() => getPhaseSeconds('25-5', 'focus'));
+  const [timerRunning, setTimerRunning] = useState<boolean>(false);
+  const [autoContinue, setAutoContinue] = useState<boolean>(false);
+  const [audioLinked, setAudioLinked] = useState<boolean>(false);
+  const [linkedSoundType, setLinkedSoundType] = useState<Exclude<AmbientSoundKey, 'mute'>>('rain');
+  const [notifyEnabled, setNotifyEnabled] = useState<boolean>(false);
+  const [focusWhisper, setFocusWhisper] = useState<string>(POMODORO_WHISPERS.idle);
   const [focusStats, setFocusStats] = useState<FocusDailyStats>(() => readTodayFocusStats());
 
-  const rainLinkedRef = useRef(rainLinked);
-  rainLinkedRef.current = rainLinked;
-  const focusPresetRef = useRef(focusPreset);
-  focusPresetRef.current = focusPreset;
+  const notifySupported = typeof window !== 'undefined' && 'Notification' in window;
 
+  // Refs for clean interval callbacks without stale closures
+  const stateRef = useRef({
+    scheme,
+    phase,
+    cycleCompleted,
+    autoContinue,
+    audioLinked,
+    linkedSoundType,
+    notifyEnabled,
+    activeTask,
+  });
+  stateRef.current = {
+    scheme,
+    phase,
+    cycleCompleted,
+    autoContinue,
+    audioLinked,
+    linkedSoundType,
+    notifyEnabled,
+    activeTask,
+  };
+
+  const sessionStartTimeRef = useRef<string>(formatNowHHMM());
+  const pendingScrollTargetRef = useRef<SectionId | null>(null);
   const propCursorRef = useRef<Record<DeskItemKey, number>>({
     cocoa: 0,
     cake: 0,
@@ -167,8 +214,13 @@ export default function App() {
     ahoge: 0,
   });
 
-  // 实时监测固定顶栏是否悬浮在深蓝美术馆（02 GALLERY）上方，白天自动反色防导航隐形
+  // 监测固定顶栏是否悬浮在视图 A 的深蓝美术馆（02 GALLERY）上方
   useEffect(() => {
+    if (mode !== 'companion') {
+      setOverDarkSection(false);
+      return;
+    }
+
     const checkHeaderOverlap = () => {
       const gallery = document.getElementById('section-gallery');
       if (!gallery) {
@@ -176,12 +228,10 @@ export default function App() {
         return;
       }
       const rect = gallery.getBoundingClientRect();
-      // 固定顶栏中心约位于视口顶部 24~44px 区间
       setOverDarkSection(rect.top <= 42 && rect.bottom >= 22);
     };
 
-    checkHeaderOverlap();
-
+    const timer = window.setTimeout(checkHeaderOverlap, 60);
     const galleryEl = document.getElementById('section-gallery');
     let observer: IntersectionObserver | null = null;
     if (galleryEl && typeof IntersectionObserver !== 'undefined') {
@@ -194,18 +244,56 @@ export default function App() {
     window.addEventListener('scroll', checkHeaderOverlap, { passive: true });
     window.addEventListener('resize', checkHeaderOverlap, { passive: true });
     return () => {
+      window.clearTimeout(timer);
       observer?.disconnect();
       window.removeEventListener('scroll', checkHeaderOverlap);
       window.removeEventListener('resize', checkHeaderOverlap);
     };
-  }, []);
+  }, [mode]);
 
-  // 同步整站昼夜极性 data-theme
+  // 跨视图跳转后等待目标视图挂载再平滑滚动
+  useEffect(() => {
+    const target = pendingScrollTargetRef.current;
+    if (!target) return;
+    pendingScrollTargetRef.current = null;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(`section-${target}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 290);
+    return () => window.clearTimeout(timer);
+  }, [mode]);
+
+  // 快捷键 F 进出沉浸伴学（仅在小小优等生视图且未聚焦输入框时）
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (mode !== 'scholar' || menuOpen) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.toLowerCase() !== 'f') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      setImmersiveOpen((v) => !v);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, menuOpen]);
+
+  // 同步昼夜极性 data-theme
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', timeOfDay);
   }, [timeOfDay]);
 
-  // 持久化纸条、待办与当日专注记录
+  // 持久化纸条、待办与今日专注流水
   useEffect(() => {
     try {
       localStorage.setItem(DAD_NOTES_STORAGE_KEY, JSON.stringify(dadNotes));
@@ -230,17 +318,17 @@ export default function App() {
     }
   }, [focusStats]);
 
-  // 倒计时运行时同步浏览器标签页标题
+  // 倒计时运行时实时同步浏览器标签页标题
   useEffect(() => {
     if (timerRunning) {
-      const label = focusPreset === '5' ? '休息五分钟' : '小小优等生';
-      document.title = `${formatClock(secondsLeft)} · ${label} | LING YUAN`;
+      const phaseWord = phase === 'focus' ? '专注' : phase === 'longBreak' ? '长休' : '短休';
+      document.title = `${formatPomodoroClock(secondsLeft)} ${phaseWord} · LING YUAN`;
     } else {
       document.title = DEFAULT_PAGE_TITLE;
     }
-  }, [timerRunning, secondsLeft, focusPreset]);
+  }, [timerRunning, secondsLeft, phase]);
 
-  // 组件卸载清理 Web Audio 与默认标题
+  // 卸载清理音频与标题
   useEffect(() => {
     return () => {
       document.title = DEFAULT_PAGE_TITLE;
@@ -253,89 +341,174 @@ export default function App() {
     setAmbientSound(nextSound);
   }, []);
 
-  // 倒计时每秒递减与归零处理
+  const sendOptionalNotification = useCallback((title: string, body: string) => {
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
+    ) {
+      try {
+        new Notification(title, { body });
+      } catch {
+        // ignore notification errors
+      }
+    }
+  }, []);
+
+  // 番茄钟每秒推进与阶段自然完成结算
   useEffect(() => {
     if (!timerRunning) return;
 
-    const timer = window.setInterval(() => {
+    const interval = window.setInterval(() => {
       setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(timer);
-          setTimerRunning(false);
-          playFocusChime();
+        if (prev > 1) return prev - 1;
 
-          if (rainLinkedRef.current) {
+        window.clearInterval(interval);
+        const curr = stateRef.current;
+        const cfg = POMODORO_SCHEMES[curr.scheme];
+
+        if (curr.phase === 'focus') {
+          playFocusCompleteChime();
+
+          // 记入自然日账本流水 + 给绑定任务 +1 枚深钴蓝墨点
+          const today = getTodayDateKey();
+          const endTime = formatNowHHMM();
+          const startTime = sessionStartTimeRef.current || endTime;
+          const boundTitle = curr.activeTask?.text ?? '自由专注';
+          const newEntry: FocusLedgerEntry = {
+            id: `ledger-${Date.now()}`,
+            startTime,
+            endTime,
+            minutes: cfg.focusMinutes,
+            taskTitle: boundTitle,
+            scheme: curr.scheme,
+          };
+
+          setFocusStats((prevStats) => {
+            const base =
+              prevStats.date === today
+                ? prevStats
+                : { date: today, sessions: 0, totalMinutes: 0, entries: [] };
+            return {
+              date: today,
+              sessions: base.sessions + 1,
+              totalMinutes: base.totalMinutes + cfg.focusMinutes,
+              entries: [newEntry, ...base.entries],
+            };
+          });
+
+          if (curr.activeTask) {
+            const targetId = curr.activeTask.id;
+            setTasks((prevTasks) =>
+              prevTasks.map((t) =>
+                t.id === targetId ? { ...t, pomodoros: (t.pomodoros ?? 0) + 1 } : t
+              )
+            );
+          }
+
+          const nextCycle = curr.cycleCompleted + 1;
+          const enteringLongBreak = nextCycle >= cfg.cyclesPerLongBreak;
+          const nextPhase: PomodoroPhase = enteringLongBreak ? 'longBreak' : 'shortBreak';
+          const nextBreakMins = enteringLongBreak
+            ? cfg.longBreakMinutes
+            : cfg.shortBreakMinutes;
+          const nextWhisper = enteringLongBreak
+            ? POMODORO_WHISPERS.longBreak(cfg.longBreakMinutes)
+            : POMODORO_WHISPERS.shortBreak(cfg.shortBreakMinutes);
+
+          setCycleCompleted(enteringLongBreak ? 4 : nextCycle);
+          setPhase(nextPhase);
+          setFocusWhisper(nextWhisper);
+
+          if (curr.notifyEnabled) {
+            sendOptionalNotification('LING YUAN · 专注结束', nextWhisper);
+          }
+
+          // 进休息时若开启白噪音联动，平滑淡出暂停
+          if (curr.audioLinked) {
             setAmbientSoundState('mute');
             setAmbientSound('mute');
           }
 
-          const finishedPreset = focusPresetRef.current;
-          if (finishedPreset !== '5') {
-            const addedMinutes = Number(finishedPreset);
-            const today = getTodayDateKey();
-            setFocusStats((curr) => {
-              const base =
-                curr.date === today ? curr : { date: today, sessions: 0, totalMinutes: 0 };
-              return {
-                date: today,
-                sessions: base.sessions + 1,
-                totalMinutes: base.totalMinutes + addedMinutes,
-              };
-            });
-            const doneLine: StudyDialogue = {
-              line: '时间到。先把笔放下，去喝口水再继续。',
-              mood: 'happy',
-            };
-            setDialogue(doneLine);
-            setHeroWhisper(doneLine);
-          } else {
-            const breakDone: StudyDialogue = {
-              line: '五分钟到了，喝完水就回来接着做吧。',
-              mood: 'focused',
-            };
-            setDialogue(breakDone);
-            setHeroWhisper(breakDone);
-          }
-          return 0;
+          setTimerRunning(curr.autoContinue);
+          return nextBreakMins * 60;
         }
-        return prev - 1;
+
+        // 休息阶段结束
+        playBreakCompleteChime();
+        const resetCycle = curr.phase === 'longBreak' ? 0 : curr.cycleCompleted;
+        setCycleCompleted(resetCycle);
+        setPhase('focus');
+
+        if (curr.notifyEnabled) {
+          sendOptionalNotification('LING YUAN · 休息结束', POMODORO_WHISPERS.breakFinished);
+        }
+
+        if (curr.autoContinue) {
+          sessionStartTimeRef.current = formatNowHHMM();
+          setFocusWhisper(POMODORO_WHISPERS.focusing);
+          if (curr.audioLinked) {
+            setAmbientSoundState(curr.linkedSoundType);
+            setAmbientSound(curr.linkedSoundType);
+          }
+          setTimerRunning(true);
+        } else {
+          setFocusWhisper(POMODORO_WHISPERS.breakFinished);
+          setTimerRunning(false);
+        }
+
+        return cfg.focusMinutes * 60;
       });
     }, 1000);
 
-    return () => window.clearInterval(timer);
-  }, [timerRunning]);
+    return () => window.clearInterval(interval);
+  }, [timerRunning, sendOptionalNotification]);
 
   const handleRevealStart = useCallback(() => {
     setRevealed(true);
   }, []);
 
-  const handleNavigate = useCallback((id: SectionId) => {
-    const el = document.getElementById(`section-${id}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, []);
-
-  // 左上角模式切换：仅切换模式与台词，绝不篡改用户已选的光影色温
+  // 主视图切换（温和淡入淡出并回到顶部，绝不中断正在播放的白噪音）
   const handleChangeMode = useCallback(
     (nextMode: StudyMode) => {
-      setMode(nextMode);
-      if (nextMode === 'scholar') {
-        setDialogue(INITIAL_DIALOGUES.scholar);
-      } else {
-        setDialogue(
-          timeOfDay === 'night'
-            ? INITIAL_DIALOGUES.companionNight
-            : timeOfDay === 'dusk'
-              ? INITIAL_DIALOGUES.companionDusk
-              : INITIAL_DIALOGUES.companionDay
-        );
+      if (nextMode === mode) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
       }
+      setImmersiveOpen(false);
+      setPureMode(false);
+      setMode(nextMode);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [timeOfDay]
+    [mode]
   );
 
-  // 右上角光影切换：仅切换全局光影与昼夜反色，并以点击坐标为圆心触发墨水扩散 View Transition
+  // 动态 MENU 导航（支持当前视图平滑滚动 + 跨视图自动切换再定位，零死链）
+  const handleNavigate = useCallback(
+    (id: SectionId, targetView?: StudyMode) => {
+      const resolvedView: StudyMode =
+        targetView ??
+        (id === 'focus-stage' || id === 'workbench' || id === 'practice'
+          ? 'scholar'
+          : 'companion');
+
+      if (resolvedView !== mode) {
+        pendingScrollTargetRef.current = id;
+        setImmersiveOpen(false);
+        setPureMode(false);
+        setMode(resolvedView);
+        return;
+      }
+
+      const el = document.getElementById(`section-${id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    },
+    [mode]
+  );
+
+  // 点击坐标墨水扩散光影转场（双视图通用）
   const handleChangeTime = useCallback(
     (nextTime: TimeOfDay, origin?: InkTransitionOrigin) => {
       if (nextTime === timeOfDay) return;
@@ -343,95 +516,153 @@ export default function App() {
       const applyChange = () => {
         document.documentElement.setAttribute('data-theme', nextTime);
         setTimeOfDay(nextTime);
-        if (mode === 'companion') {
-          setDialogue(
-            nextTime === 'night'
-              ? INITIAL_DIALOGUES.companionNight
-              : nextTime === 'dusk'
-                ? INITIAL_DIALOGUES.companionDusk
-                : INITIAL_DIALOGUES.companionDay
-          );
-        }
+        setDialogue(
+          nextTime === 'night'
+            ? INITIAL_DIALOGUES.companionNight
+            : nextTime === 'dusk'
+              ? INITIAL_DIALOGUES.companionDusk
+              : INITIAL_DIALOGUES.companionDay
+        );
       };
 
       runInkSpreadTransition(applyChange, origin);
     },
-    [mode, timeOfDay]
+    [timeOfDay]
   );
 
-  // 专注计时控制
-  const handleToggleTimerRun = useCallback(() => {
-    setTimerRunning((wasRunning) => {
-      const nextRunning = !wasRunning;
-      if (nextRunning) {
-        if (secondsLeft <= 0) {
-          setSecondsLeft(PRESET_SECONDS[focusPreset]);
-        }
-        if (rainLinked) {
-          handleChangeSound('rain');
-        }
-        const startLine: StudyDialogue =
-          focusPreset === '5'
-            ? { line: '五分钟到了我会叫你，别顺手刷太久。', mood: 'happy' }
-            : focusPreset === '45'
-              ? { line: '计时开始了，这四十五分钟先专心把这一项做完。', mood: 'focused' }
-              : { line: '计时开始了，这二十五分钟先别切窗口。', mood: 'focused' };
-        setDialogue(startLine);
-        setHeroWhisper(startLine);
-      } else {
-        if (rainLinked) {
-          handleChangeSound('mute');
-        }
-        setDialogue({
-          line: '先停一下也行，记好刚才停在哪一行，回来才接得上。',
-          mood: 'shy',
-        });
-      }
-      return nextRunning;
-    });
-  }, [focusPreset, rainLinked, secondsLeft, handleChangeSound]);
-
-  const handleResetTimer = useCallback(() => {
-    setTimerRunning(false);
-    setSecondsLeft(PRESET_SECONDS[focusPreset]);
-    if (rainLinked) {
-      handleChangeSound('mute');
-    }
-  }, [focusPreset, rainLinked, handleChangeSound]);
-
-  const handleSelectPreset = useCallback(
-    (nextPreset: FocusPresetKey) => {
+  // 番茄钟操作
+  const handleSelectScheme = useCallback(
+    (nextScheme: PomodoroSchemeKey) => {
+      if (nextScheme === scheme) return;
       setTimerRunning(false);
-      setFocusPreset(nextPreset);
-      setSecondsLeft(PRESET_SECONDS[nextPreset]);
-      if (rainLinked) {
+      setScheme(nextScheme);
+      setPhase('focus');
+      setCycleCompleted(0);
+      setSecondsLeft(getPhaseSeconds(nextScheme, 'focus'));
+      setFocusWhisper(POMODORO_WHISPERS.idle);
+      if (audioLinked) {
         handleChangeSound('mute');
       }
     },
-    [rainLinked, handleChangeSound]
+    [scheme, audioLinked, handleChangeSound]
   );
 
-  const handleToggleRainLink = useCallback(() => {
-    setRainLinked((prev) => {
+  const handleToggleRun = useCallback(() => {
+    setTimerRunning((wasRunning) => {
+      const nextRunning = !wasRunning;
+      const cfg = POMODORO_SCHEMES[scheme];
+
+      if (nextRunning) {
+        if (phase === 'focus') {
+          sessionStartTimeRef.current = formatNowHHMM();
+          setFocusWhisper(POMODORO_WHISPERS.focusing);
+          if (audioLinked) {
+            handleChangeSound(linkedSoundType);
+          }
+        } else if (phase === 'longBreak') {
+          setFocusWhisper(POMODORO_WHISPERS.longBreak(cfg.longBreakMinutes));
+        } else {
+          setFocusWhisper(POMODORO_WHISPERS.shortBreak(cfg.shortBreakMinutes));
+        }
+      } else {
+        setFocusWhisper(POMODORO_WHISPERS.paused);
+        if (audioLinked) {
+          handleChangeSound('mute');
+        }
+      }
+      return nextRunning;
+    });
+  }, [scheme, phase, audioLinked, linkedSoundType, handleChangeSound]);
+
+  const handleSkipPhase = useCallback(() => {
+    const cfg = POMODORO_SCHEMES[scheme];
+
+    if (phase === 'focus') {
+      const enteringLong = cycleCompleted >= cfg.cyclesPerLongBreak - 1;
+      const nextPhase: PomodoroPhase = enteringLong ? 'longBreak' : 'shortBreak';
+      setPhase(nextPhase);
+      setSecondsLeft(getPhaseSeconds(scheme, nextPhase));
+      setFocusWhisper(
+        enteringLong
+          ? POMODORO_WHISPERS.longBreak(cfg.longBreakMinutes)
+          : POMODORO_WHISPERS.shortBreak(cfg.shortBreakMinutes)
+      );
+      if (audioLinked) {
+        handleChangeSound('mute');
+      }
+      setTimerRunning(autoContinue);
+    } else {
+      const nextCycle = phase === 'longBreak' ? 0 : cycleCompleted;
+      setCycleCompleted(nextCycle);
+      setPhase('focus');
+      setSecondsLeft(getPhaseSeconds(scheme, 'focus'));
+      setFocusWhisper(
+        autoContinue ? POMODORO_WHISPERS.focusing : POMODORO_WHISPERS.breakFinished
+      );
+      if (autoContinue) {
+        sessionStartTimeRef.current = formatNowHHMM();
+        if (audioLinked) handleChangeSound(linkedSoundType);
+      }
+      setTimerRunning(autoContinue);
+    }
+  }, [scheme, phase, cycleCompleted, autoContinue, audioLinked, linkedSoundType, handleChangeSound]);
+
+  const handleResetPhase = useCallback(() => {
+    setTimerRunning(false);
+    setSecondsLeft(getPhaseSeconds(scheme, phase));
+    setFocusWhisper(POMODORO_WHISPERS.idle);
+    if (audioLinked) {
+      handleChangeSound('mute');
+    }
+  }, [scheme, phase, audioLinked, handleChangeSound]);
+
+  const handleToggleAudioLink = useCallback(() => {
+    setAudioLinked((prev) => {
       const next = !prev;
-      if (next && timerRunning) {
-        handleChangeSound('rain');
-      } else if (!next && timerRunning) {
+      if (next && timerRunning && phase === 'focus') {
+        handleChangeSound(linkedSoundType);
+      } else if (!next && timerRunning && phase === 'focus') {
         handleChangeSound('mute');
       }
       return next;
     });
-  }, [timerRunning, handleChangeSound]);
+  }, [timerRunning, phase, linkedSoundType, handleChangeSound]);
 
-  // 首屏输入本轮专注目标 → 双向同步到 03 WORKBENCH 待办清单顶部
-  const handleSetGoalFromTimer = useCallback((text: string) => {
+  const handleCycleLinkedSound = useCallback(() => {
+    setLinkedSoundType((prev) => {
+      const next = prev === 'rain' ? 'breeze' : 'rain';
+      if (audioLinked && timerRunning && phase === 'focus') {
+        handleChangeSound(next);
+      }
+      return next;
+    });
+  }, [audioLinked, timerRunning, phase, handleChangeSound]);
+
+  const handleToggleNotify = useCallback(() => {
+    if (!notifySupported) return;
+    if (notifyEnabled) {
+      setNotifyEnabled(false);
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      setNotifyEnabled(true);
+      return;
+    }
+    if (Notification.permission !== 'denied') {
+      void Notification.requestPermission().then((perm) => {
+        if (perm === 'granted') setNotifyEnabled(true);
+      });
+    }
+  }, [notifyEnabled, notifySupported]);
+
+  // 任务双向同步
+  const handleCreateAndBindTask = useCallback((text: string) => {
     const cleaned = text.trim();
     if (!cleaned) return;
-
     setTasks((prev) => {
       const existing = prev.find((t) => t.text === cleaned);
       if (existing) {
-        setActiveGoalTaskId(existing.id);
+        setActiveTaskId(existing.id);
         return [
           { ...existing, done: false, priority: 'focus' },
           ...prev.filter((t) => t.id !== existing.id),
@@ -442,25 +673,20 @@ export default function App() {
         text: cleaned,
         done: false,
         priority: 'focus',
+        pomodoros: 0,
       };
-      setActiveGoalTaskId(created.id);
+      setActiveTaskId(created.id);
       return [created, ...prev];
     });
-
-    const reply: StudyDialogue = {
-      line: `本轮目标记好了：「${cleaned}」。已同步到下方待办，点开始就走。`,
-      mood: 'focused',
-    };
-    setDialogue(reply);
-    setHeroWhisper(reply);
   }, []);
 
-  const handleAddTaskFromWorkbench = useCallback((text: string) => {
+  const handleAddTask = useCallback((text: string) => {
     const created: DeskTask = {
       id: `task-${Date.now()}`,
       text,
       done: false,
       priority: 'normal',
+      pomodoros: 0,
     };
     setTasks((prev) => [created, ...prev]);
   }, []);
@@ -469,19 +695,17 @@ export default function App() {
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
   }, []);
 
-  const handleSetFocusGoalTask = useCallback((id: string) => {
-    setActiveGoalTaskId(id);
-    setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, priority: 'focus' } : t))
-    );
+  const handleBindExistingTask = useCallback((id: string) => {
+    setActiveTaskId(id);
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, priority: 'focus' } : t)));
   }, []);
 
   const handleRemoveTask = useCallback((id: string) => {
     setTasks((prev) => prev.filter((t) => t.id !== id));
-    setActiveGoalTaskId((curr) => (curr === id ? null : curr));
+    setActiveTaskId((curr) => (curr === id ? null : curr));
   }, []);
 
-  // 日常陪伴 4 项互动触发
+  // 日常陪伴 4 项互动与锚点
   const triggerPropResponse = useCallback((key: DeskItemKey, showInHero = false) => {
     const group = DESK_PROP_ACTIONS.find((item) => item.key === key);
     if (!group || group.responses.length === 0) return;
@@ -489,9 +713,7 @@ export default function App() {
     propCursorRef.current[key] = idx + 1;
     const reply = group.responses[idx];
     setDialogue(reply);
-    if (showInHero) {
-      setHeroWhisper(reply);
-    }
+    if (showInHero) setHeroWhisper(reply);
   }, []);
 
   const handleHeroHotspot = useCallback(
@@ -500,96 +722,12 @@ export default function App() {
         setSecretOpen(true);
         return;
       }
-      if (key === 'ahoge') {
-        triggerPropResponse('ahoge', true);
-      } else if (key === 'bunny') {
-        triggerPropResponse('bunny', true);
-      }
+      if (key === 'ahoge') triggerPropResponse('ahoge', true);
+      else if (key === 'bunny') triggerPropResponse('bunny', true);
     },
     [triggerPropResponse]
   );
 
-  // 01 STUDY 每日一题交互
-  const handleSelectQuizOption = useCallback(
-    (idx: number) => {
-      if (selectedQuizOption !== null) return;
-      setSelectedQuizOption(idx);
-      const quiz = DAILY_QUIZZES[quizIdx] ?? DAILY_QUIZZES[0];
-      const correct = idx === quiz.correctIndex;
-      setDialogue({
-        line: correct ? quiz.correctReply : quiz.wrongExplanation,
-        mood: correct ? 'happy' : 'focused',
-      });
-    },
-    [quizIdx, selectedQuizOption]
-  );
-
-  const handleNextQuiz = useCallback(() => {
-    setSelectedQuizOption(null);
-    setQuizIdx((prev) => (prev + 1) % DAILY_QUIZZES.length);
-  }, []);
-
-  // 01 STUDY 小小优等生专属 4 项互动触发器
-  const handleScholarAction = useCallback(
-    (key: ScholarActionKey) => {
-      if (key === 'quiz') {
-        const nextIndex = (quizIdx + 1) % DAILY_QUIZZES.length;
-        const nextQuiz = DAILY_QUIZZES[nextIndex] ?? DAILY_QUIZZES[0];
-        setQuizIdx(nextIndex);
-        setSelectedQuizOption(null);
-        setDialogue({
-          line: `右边刚换了一道「${nextQuiz.category}」。先别急着蒙，把题干里的限制条件看清再选。`,
-          mood: 'focused',
-        });
-        return;
-      }
-
-      if (key === 'breakdown') {
-        const targetText = activeGoalTask?.text ?? '';
-        setDialogue({
-          line: buildGoalBreakdownLine(targetText),
-          mood: 'focused',
-        });
-        return;
-      }
-
-      if (key === 'stats') {
-        const today = getTodayDateKey();
-        const stats =
-          focusStats.date === today
-            ? focusStats
-            : { date: today, sessions: 0, totalMinutes: 0 };
-        const doneCount = tasks.filter((t) => t.done).length;
-        const summary =
-          stats.sessions > 0
-            ? `今天已经完成 ${stats.sessions} 轮专注（累计 ${stats.totalMinutes} 分钟），待办勾掉了 ${doneCount} / ${tasks.length} 项。节奏挺稳。`
-            : `今天还没开第一轮计时，待办目前勾掉了 ${doneCount} / ${tasks.length} 项。先挑最轻的一件开个头吧。`;
-        setDialogue({
-          line: summary,
-          mood: stats.sessions > 0 ? 'happy' : 'focused',
-        });
-        return;
-      }
-
-      if (key === 'break5') {
-        setFocusPreset('5');
-        setSecondsLeft(PRESET_SECONDS['5']);
-        setTimerRunning(true);
-        if (rainLinked) {
-          handleChangeSound('rain');
-        }
-        const breakLine: StudyDialogue = {
-          line: '五分钟到了我会叫你，别顺手刷太久。',
-          mood: 'happy',
-        };
-        setDialogue(breakLine);
-        setHeroWhisper(breakLine);
-      }
-    },
-    [quizIdx, activeGoalTask, focusStats, tasks, rainLinked, handleChangeSound]
-  );
-
-  // 给书房留一张纸条 → 盖当日邮戳同步至 05 NOTES
   const handleSubmitDadNote = useCallback((content: string) => {
     const reply = craftDadNoteReply(content);
     setDialogue(reply);
@@ -608,6 +746,8 @@ export default function App() {
     setLastNoteReceipt(newNote);
   }, []);
 
+  const totalPhaseSeconds = getPhaseSeconds(scheme, phase);
+
   return (
     <div className="relative min-h-[100dvh] w-full bg-canvas text-ink">
       <OpeningCurtain onRevealStart={handleRevealStart} />
@@ -623,7 +763,7 @@ export default function App() {
         onChangeTime={handleChangeTime}
         onChangeSound={handleChangeSound}
         onOpenMenu={() => setMenuOpen(true)}
-        onScrollTop={() => handleNavigate('top')}
+        onScrollTop={() => handleNavigate(mode === 'scholar' ? 'focus-stage' : 'top', mode)}
       />
 
       <CuratorialMenuOverlay
@@ -638,68 +778,131 @@ export default function App() {
         onChangeSound={handleChangeSound}
       />
 
+      {/* 两套彻底分家的独立视图（轻柔淡入淡出过渡） */}
       <main className="relative z-20">
-        <HeroSection
-          revealed={revealed}
-          activePlate={activePlate}
-          timeOfDay={timeOfDay}
-          mode={mode}
-          pureMode={pureMode}
-          heroWhisper={heroWhisper}
-          focusTimer={{
-            preset: focusPreset,
-            secondsLeft,
-            totalSeconds: PRESET_SECONDS[focusPreset],
-            running: timerRunning,
-            stats: focusStats,
-            rainLinked,
-            activeGoalTask,
-            onToggleRun: handleToggleTimerRun,
-            onReset: handleResetTimer,
-            onSelectPreset: handleSelectPreset,
-            onToggleRainLink: handleToggleRainLink,
-            onSetGoal: handleSetGoalFromTimer,
-            onToggleActiveGoalDone: () => {
-              if (activeGoalTask) handleToggleTask(activeGoalTask.id);
-            },
-          }}
-          onChangeMode={handleChangeMode}
-          onTogglePureMode={() => setPureMode((v) => !v)}
-          onTriggerHotspot={handleHeroHotspot}
-          onDismissWhisper={() => setHeroWhisper(null)}
-          onScrollToStudy={() => handleNavigate('study')}
-        />
+        <AnimatePresence mode="wait">
+          {mode === 'companion' ? (
+            <motion.div
+              key="view-companion"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <HeroSection
+                revealed={revealed}
+                activePlate={companionPlate}
+                timeOfDay={timeOfDay}
+                pureMode={pureMode}
+                heroWhisper={heroWhisper}
+                onChangeMode={handleChangeMode}
+                onTogglePureMode={() => setPureMode((v) => !v)}
+                onTriggerHotspot={handleHeroHotspot}
+                onDismissWhisper={() => setHeroWhisper(null)}
+                onScrollToStudy={() => handleNavigate('study', 'companion')}
+              />
 
-        <StudySection
-          mode={mode}
-          dialogue={dialogue}
-          quizIdx={quizIdx}
-          selectedOption={selectedQuizOption}
-          lastNoteReceipt={lastNoteReceipt}
-          onFeedItem={(key) => triggerPropResponse(key, false)}
-          onScholarAction={handleScholarAction}
-          onSelectQuizOption={handleSelectQuizOption}
-          onNextQuiz={handleNextQuiz}
-          onSubmitDadNote={handleSubmitDadNote}
-          onOpenSecretLetter={() => setSecretOpen(true)}
-        />
+              <StudySection
+                dialogue={dialogue}
+                lastNoteReceipt={lastNoteReceipt}
+                onFeedItem={(key) => triggerPropResponse(key, false)}
+                onSubmitDadNote={handleSubmitDadNote}
+                onOpenSecretLetter={() => setSecretOpen(true)}
+                onJumpToReference={() => handleNavigate('reference', 'companion')}
+              />
 
-        <GallerySection />
+              <GallerySection />
 
-        <WorkbenchSection
-          tasks={tasks}
-          activeGoalTaskId={activeGoalTask?.id ?? null}
-          onAddTask={handleAddTaskFromWorkbench}
-          onToggleTask={handleToggleTask}
-          onSetFocusGoalTask={handleSetFocusGoalTask}
-          onRemoveTask={handleRemoveTask}
-        />
+              <ReferenceSection />
 
-        <ReferenceSection />
+              <NotesSection
+                dadNotes={dadNotes}
+                onScrollTop={() => handleNavigate('top', 'companion')}
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="view-scholar"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <FocusStageHero
+                timeOfDay={timeOfDay}
+                pureMode={pureMode}
+                scheme={scheme}
+                phase={phase}
+                cycleCompleted={cycleCompleted}
+                secondsLeft={secondsLeft}
+                totalSeconds={totalPhaseSeconds}
+                running={timerRunning}
+                autoContinue={autoContinue}
+                audioLinked={audioLinked}
+                linkedSoundType={linkedSoundType}
+                notifyEnabled={notifyEnabled}
+                notifySupported={notifySupported}
+                whisper={focusWhisper}
+                stats={focusStats}
+                tasks={tasks}
+                activeTask={activeTask}
+                onSelectScheme={handleSelectScheme}
+                onToggleRun={handleToggleRun}
+                onSkipPhase={handleSkipPhase}
+                onResetPhase={handleResetPhase}
+                onToggleAutoContinue={() => setAutoContinue((v) => !v)}
+                onToggleAudioLink={handleToggleAudioLink}
+                onCycleLinkedSound={handleCycleLinkedSound}
+                onToggleNotify={handleToggleNotify}
+                onCreateAndBindTask={handleCreateAndBindTask}
+                onBindExistingTask={handleBindExistingTask}
+                onToggleTaskDone={handleToggleTask}
+                onEnterImmersive={() => setImmersiveOpen(true)}
+                onTogglePureMode={() => setPureMode((v) => !v)}
+                onChangeMode={handleChangeMode}
+                onScrollToWorkbench={() => handleNavigate('workbench', 'scholar')}
+              />
 
-        <NotesSection dadNotes={dadNotes} onScrollTop={() => handleNavigate('top')} />
+              <WorkbenchSection
+                tasks={tasks}
+                activeTaskId={activeTask?.id ?? null}
+                scheme={scheme}
+                stats={focusStats}
+                onAddTask={handleAddTask}
+                onToggleTask={handleToggleTask}
+                onBindTask={handleBindExistingTask}
+                onRemoveTask={handleRemoveTask}
+              />
+
+              <PracticeSection
+                onScrollTop={() => handleNavigate('focus-stage', 'scholar')}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
+      {/* 一键「沉浸伴学」全屏视图（Study With Me） */}
+      <ImmersiveFocusOverlay
+        open={immersiveOpen}
+        timeOfDay={timeOfDay}
+        ambientSound={ambientSound}
+        scheme={scheme}
+        phase={phase}
+        cycleCompleted={cycleCompleted}
+        secondsLeft={secondsLeft}
+        totalSeconds={totalPhaseSeconds}
+        running={timerRunning}
+        whisper={focusWhisper}
+        activeTask={activeTask}
+        onToggleRun={handleToggleRun}
+        onSkipPhase={handleSkipPhase}
+        onChangeTime={handleChangeTime}
+        onChangeSound={handleChangeSound}
+        onClose={() => setImmersiveOpen(false)}
+      />
+
+      {/* 珍珠发夹秘密信笺弹窗（视图 A 专属彩蛋） */}
       <SecretLetterModal
         open={secretOpen}
         index={secretIndex}

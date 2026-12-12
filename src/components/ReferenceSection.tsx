@@ -64,9 +64,9 @@ export default function ReferenceSection() {
       className="relative mx-auto w-full max-w-[1380px] scroll-mt-20 px-6 py-24 sm:px-10 md:py-32 lg:px-14"
     >
       <EditorialSectionHeader
-        index="04"
+        index="03"
         spacedEn="REFERENCE"
-        zhTitle="画师约稿卡"
+        zhTitle="角色档案与约稿卡"
         subtitle="三视图、标准色值与角色设定原稿"
       />
 

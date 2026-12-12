@@ -10,7 +10,6 @@ import {
   type StudyMode,
   type TimeOfDay,
 } from '../data/lingyuanData';
-import FocusTimerPanel, { formatClock, type FocusTimerPanelProps } from './FocusTimerPanel';
 import { AhogeMoodMark, CloseHairline, CrosshairMark, DiamondAnchorMark } from './HairlineDecor';
 import HeroKomorebiLayer from './HeroKomorebiLayer';
 
@@ -18,10 +17,8 @@ interface HeroSectionProps {
   revealed: boolean;
   activePlate: PlateKey;
   timeOfDay: TimeOfDay;
-  mode: StudyMode;
   pureMode: boolean;
   heroWhisper: StudyDialogue | null;
-  focusTimer: FocusTimerPanelProps;
   onChangeMode: (mode: StudyMode) => void;
   onTogglePureMode: () => void;
   onTriggerHotspot: (key: EasterEggKey) => void;
@@ -30,19 +27,16 @@ interface HeroSectionProps {
 }
 
 /**
- * 00 HERO · 日系美术馆特展非对称双栏海报（Asymmetric Editorial Poster）
- * - 严格纵向三段式网格：var(--header-height) / minmax(0, 1fr) / 32px，彻底杜绝跑马灯截断
- * - 左 45% 平面排版展板（深钴蓝 01 编号 + 巨型双行 LING / YUAN + 独立留白竖排短句列 + 左下双模式共生区）
- * - 右 55% 大尺幅视觉舞台（占据主体 86%~90% 高度的主立绘 + 高纯度深钴蓝 #1B3578 实体垂直展签带）
+ * 视图 A「日常陪伴」· 00 HERO 非对称高张力特展海报
+ * - 纯粹的角色展览与氛围舞台（零计时器、零待办、零做题元素）
+ * - 严格三段式网格：var(--header-height) / minmax(0, 1fr) / 32px，底部跑马灯完整无裁切
  */
 export default function HeroSection({
   revealed,
   activePlate,
   timeOfDay,
-  mode,
   pureMode,
   heroWhisper,
-  focusTimer,
   onChangeMode,
   onTogglePureMode,
   onTriggerHotspot,
@@ -52,7 +46,6 @@ export default function HeroSection({
   const stageRef = useRef<HTMLElement>(null);
   const [plateHovered, setPlateHovered] = useState(false);
 
-  // 克制鼠标 3D 轻视差（2px~5px 阻尼错位）
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
   const smoothX = useSpring(rawX, { stiffness: 90, damping: 24, mass: 0.8 });
@@ -80,16 +73,9 @@ export default function HeroSection({
   const plate = HOME_PLATES[activePlate];
   const isNight = timeOfDay === 'night';
   const plateBlendClass = isNight ? 'plate-blend-night' : 'plate-blend-day-ivory';
-  const sceneCopy = getSceneCopy(timeOfDay, mode);
+  const sceneCopy = getSceneCopy(timeOfDay, 'companion');
   const dateLabel = formatCalendarDate();
-
-  const liveStatus = focusTimer.running
-    ? focusTimer.preset === '5'
-      ? `休息倒计时 · ${formatClock(focusTimer.secondsLeft)}`
-      : `专注计时中 · ${formatClock(focusTimer.secondsLeft)}`
-    : sceneCopy.marqueeStatus;
-
-  const marqueeItems = [dateLabel, liveStatus, 'LING YUAN · SUNLIT STUDY'];
+  const marqueeItems = [dateLabel, sceneCopy.marqueeStatus, 'LING YUAN · SUNLIT STUDY'];
 
   const hotspotEntries = Object.entries(plate.hotspots) as [
     EasterEggKey,
@@ -104,31 +90,28 @@ export default function HeroSection({
       onMouseLeave={handleMouseLeave}
       className="relative grid min-h-[100dvh] w-full grid-rows-[var(--header-height)_minmax(0,1fr)_32px] overflow-hidden md:h-[100dvh] md:min-h-[700px]"
     >
-      {/* 1. 极克制建筑参考线（仅保留外框微十字准星与中轴分隔参考，无杂乱飘浮英文） */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
         <div className="absolute inset-x-0 top-[var(--header-height)] h-px bg-hairline" />
         <CrosshairMark className="absolute left-5 top-[calc(var(--header-height)+10px)] h-2.5 w-2.5 text-ink-faint sm:left-8" />
         <CrosshairMark className="absolute right-5 top-[calc(var(--header-height)+10px)] h-2.5 w-2.5 text-ink-faint sm:right-8" />
       </div>
 
-      {/* 1.5 纯净极微光尘层（彻底去除灰色模糊窗影，夜晚提供柔和台灯聚光晕） */}
+      {/* 纯净微尘与夜晚台灯柔光晕（无灰色模糊窗影） */}
       <HeroKomorebiLayer timeOfDay={timeOfDay} />
 
-      {/* Row 1：固定悬浮顶栏严格占位行 */}
+      {/* Row 1：悬浮顶栏严格占位 */}
       <div aria-hidden="true" className="w-full" />
 
-      {/* Row 2：minmax(0, 1fr) 非对称双栏特展海报主体区 */}
+      {/* Row 2：非对称双栏特展海报主体 */}
       <div className="relative z-20 mx-auto flex h-full min-h-0 w-full max-w-[1600px] px-5 py-5 sm:px-8 md:px-10 md:py-5 lg:px-14 lg:py-6">
         <div className="grid h-full min-h-0 w-full grid-cols-1 gap-7 md:grid-cols-[minmax(0,45%)_minmax(0,55%)] md:gap-8 lg:gap-12">
-          {/* ================================================================
-           * 左侧（45%）：平面排版展板（极端尺度反差 + 独立轨道防撞车）
-           * ================================================================ */}
+          {/* 左 45%：平面排版展板 */}
           <div
             className={`order-2 flex min-h-0 flex-col justify-between transition-opacity duration-500 md:order-1 md:border-r md:border-hairline md:pr-8 lg:pr-11 ${
               pureMode ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
           >
-            {/* 顶部编目条：ARCHIVE NO. 01 + 深钴蓝细体衬线大编号 01 */}
+            {/* 顶部编目条 */}
             <motion.div
               animate={{
                 opacity: revealed ? 1 : 0,
@@ -141,7 +124,10 @@ export default function HeroSection({
                 <span className="font-mono text-[10px] uppercase tracking-[0.28em] text-ink-muted">
                   ARCHIVE NO. 01
                 </span>
-                <span aria-hidden="true" className="hidden h-px w-8 bg-hairline-strong sm:inline-block" />
+                <span
+                  aria-hidden="true"
+                  className="hidden h-px w-8 bg-hairline-strong sm:inline-block"
+                />
                 <span className="hidden font-mono text-[10px] tracking-[0.18em] text-ink-faint sm:inline">
                   {sceneCopy.periodLabel}
                 </span>
@@ -154,7 +140,7 @@ export default function HeroSection({
               </span>
             </motion.div>
 
-            {/* 中部核心区：左列巨型双行 LING / YUAN + 右列独立竖排短句（硬间距 >= 24px） */}
+            {/* 中部：巨型双行 LING / YUAN + 独立竖排短句轨道 */}
             <motion.div
               animate={{
                 opacity: revealed ? 1 : 0,
@@ -164,12 +150,11 @@ export default function HeroSection({
               transition={{ duration: 0.85, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
               className="my-auto grid grid-cols-1 items-start gap-5 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:gap-7 lg:gap-9"
             >
-              {/* 巨型双行展示主标 + 明朝体中文名 */}
               <div className="min-w-0">
                 <h1
-                  className="font-display font-light uppercase text-ink select-none"
+                  className="select-none font-display font-light uppercase text-ink"
                   style={{
-                    fontSize: 'clamp(3.35rem, min(7.6vw, 11.4vh), 7.6rem)',
+                    fontSize: 'clamp(3.35rem, min(7.8vw, 11.4vh), 7.8rem)',
                     lineHeight: 0.89,
                     letterSpacing: '0.06em',
                   }}
@@ -188,13 +173,11 @@ export default function HeroSection({
                   </span>
                 </div>
 
-                {/* 移动端横排时令短句 */}
                 <p className="mt-3 font-mincho text-xs leading-6 tracking-[0.18em] text-ink-secondary md:hidden">
                   {sceneCopy.periodLabel} · {sceneCopy.verticalPoem}
                 </p>
               </div>
 
-              {/* 桌面端独立竖排短句轨道（物理隔离，与英文主标至少 28px 硬间距） */}
               <div className="hidden shrink-0 items-start gap-3 pt-1.5 md:flex">
                 <div className="flex flex-col items-center gap-2 pt-0.5">
                   <span
@@ -207,7 +190,7 @@ export default function HeroSection({
                 </div>
                 <AnimatePresence mode="wait">
                   <motion.p
-                    key={`${timeOfDay}-${mode}`}
+                    key={timeOfDay}
                     initial={{ opacity: 0, y: 5 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
@@ -220,45 +203,28 @@ export default function HeroSection({
               </div>
             </motion.div>
 
-            {/* 左下双模式共生区：日常陪伴极简留白引导 / 小小优等生极简专注计时器 */}
-            <div className="border-t border-hairline pt-4">
-              <AnimatePresence mode="wait">
-                {mode === 'scholar' ? (
-                  <FocusTimerPanel key="hero-focus-timer" {...focusTimer} />
-                ) : (
-                  <motion.div
-                    key="hero-companion-footer"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.35 }}
-                    className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
-                  >
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-ink-faint">
-                        {dateLabel}
-                      </p>
-                      <p className="mt-1.5 font-mincho text-xs tracking-[0.14em] text-ink-muted">
-                        {sceneCopy.marqueeStatus}
-                      </p>
-                    </div>
+            {/* 左下：日常陪伴极简留白与滚动引导 */}
+            <div className="flex flex-col justify-between gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-end">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-ink-faint">
+                  {dateLabel}
+                </p>
+                <p className="mt-1.5 font-mincho text-xs tracking-[0.14em] text-ink-muted">
+                  {sceneCopy.marqueeStatus}
+                </p>
+              </div>
 
-                    <button
-                      type="button"
-                      onClick={onScrollToStudy}
-                      className="group inline-flex shrink-0 items-center gap-3 self-start border-b border-transparent pb-0.5 font-mono text-[10px] uppercase tracking-[0.24em] text-ink-muted transition-colors hover:border-ink hover:text-ink sm:self-end"
-                    >
-                      <span>SCROLL TO EXPLORE ↓</span>
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <button
+                type="button"
+                onClick={onScrollToStudy}
+                className="inline-flex shrink-0 items-center gap-3 self-start border-b border-transparent pb-0.5 font-mono text-[10px] uppercase tracking-[0.24em] text-ink-muted transition-colors hover:border-ink hover:text-ink sm:self-end"
+              >
+                <span>SCROLL TO EXPLORE ↓</span>
+              </button>
             </div>
           </div>
 
-          {/* ================================================================
-           * 右侧（55%）：大尺幅视觉舞台（占据主体 88% 高度 + 深钴蓝实体垂直展签带）
-           * ================================================================ */}
+          {/* 右 55%：大尺幅视觉舞台 + 深钴蓝实体展签带 */}
           <div className="order-1 flex min-h-0 flex-col items-center justify-center md:order-2 md:items-end">
             <motion.div
               animate={{
@@ -268,15 +234,12 @@ export default function HeroSection({
               transition={{ duration: 0.85, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
               className="relative flex max-h-full max-w-full flex-col items-center md:h-[90%] md:items-end"
             >
-              {/* 大尺幅立绘 + 贴靠右缘的实体深钴蓝垂直展签带 */}
               <div className="relative flex min-h-0 flex-1 items-stretch justify-center">
-                {/* 主立绘容器（4:5 比例，撑满 86%~90% 主体高度） */}
                 <div
                   onMouseEnter={() => setPlateHovered(true)}
                   onMouseLeave={() => setPlateHovered(false)}
                   className="relative aspect-[4/5] w-[min(78vw,320px)] sm:w-[min(60vw,390px)] md:h-full md:w-auto md:max-w-[calc(52vw-44px)]"
                 >
-                  {/* 背后极克制 1px 构图细框（微视差） */}
                   <motion.div
                     aria-hidden="true"
                     style={{ x: frameX, y: frameY }}
@@ -285,7 +248,6 @@ export default function HeroSection({
                     }`}
                   />
 
-                  {/* 无界大尺幅画片（白天纯 multiply 融纸 / 夜晚四边柔暗羽化） */}
                   <motion.div
                     style={{ x: plateX, y: plateY }}
                     className="relative h-full w-full overflow-visible"
@@ -304,7 +266,7 @@ export default function HeroSection({
                       />
                     </AnimatePresence>
 
-                    {/* 3 枚微光菱形交互锚点：默认隐藏，仅悬停画片时浮现，严格避开五官与兔脸 */}
+                    {/* 日常陪伴专属 3 枚悬停菱形锚点（默认隐藏，避开五官与兔脸） */}
                     {!pureMode &&
                       hotspotEntries.map(([key, coord]) => (
                         <button
@@ -329,7 +291,7 @@ export default function HeroSection({
                       ))}
                   </motion.div>
 
-                  {/* 轻触锚点或计时提示浮笺（稳稳收在画幅左下角内侧，绝不跨栏碰字） */}
+                  {/* 轻触锚点浮笺 */}
                   <AnimatePresence>
                     {!pureMode && heroWhisper && (
                       <motion.div
@@ -364,38 +326,32 @@ export default function HeroSection({
                   </AnimatePresence>
                 </div>
 
-                {/* 核心视觉锚点：高纯度深钴蓝实体垂直展签带（零圆角、贯穿立绘主轴） */}
+                {/* 深钴蓝实体垂直展签带 */}
                 <div
                   aria-hidden="true"
                   className="exhibition-ribbon ml-2 flex w-[24px] shrink-0 select-none flex-col items-center justify-between py-3 sm:ml-3 sm:w-[30px] sm:py-4"
                 >
                   <span className="h-1.5 w-1.5 bg-current opacity-85" />
                   <span className="exhibition-ribbon-text whitespace-nowrap font-mono text-[8.5px] uppercase sm:text-[9.5px]">
-                    EXHIBITION 01 · LING YUAN · SUNLIT STUDY
+                    EXHIBITION 01 · LING YUAN
                   </span>
-                  <span className="font-mono text-[8px] opacity-75">
-                    {plate.code}
-                  </span>
+                  <span className="font-mono text-[8px] opacity-75">{plate.code}</span>
                 </div>
               </div>
 
-              {/* 画片底部极轻细线角标：纯净视图开关（移动端同列附双模式直切） */}
+              {/* 画片底部极轻细线角标：纯净视图开关（移动端同列附主视图直切） */}
               <div className="mt-3 flex w-full items-center justify-between gap-4 border-t border-hairline pt-2 text-[11px] tracking-[0.16em] md:justify-end">
                 {!pureMode && (
                   <div
                     role="group"
-                    aria-label="移动端模式切换"
+                    aria-label="移动端主视图切换"
                     className="flex items-center gap-2.5 md:hidden"
                   >
                     <button
                       type="button"
                       onClick={() => onChangeMode('companion')}
-                      aria-pressed={mode === 'companion'}
-                      className={`border-b pb-0.5 transition-colors ${
-                        mode === 'companion'
-                          ? 'border-ink text-ink'
-                          : 'border-transparent text-ink-muted'
-                      }`}
+                      aria-pressed
+                      className="border-b border-ink pb-0.5 text-ink"
                     >
                       日常陪伴
                     </button>
@@ -405,12 +361,7 @@ export default function HeroSection({
                     <button
                       type="button"
                       onClick={() => onChangeMode('scholar')}
-                      aria-pressed={mode === 'scholar'}
-                      className={`border-b pb-0.5 transition-colors ${
-                        mode === 'scholar'
-                          ? 'border-nebula text-nebula'
-                          : 'border-transparent text-ink-muted'
-                      }`}
+                      className="border-b border-transparent pb-0.5 text-ink-muted hover:text-nebula"
                     >
                       小小优等生
                     </button>
@@ -440,7 +391,7 @@ export default function HeroSection({
         </div>
       </div>
 
-      {/* Row 3：固定 32px 底部状态跑马灯（稳稳锁在最底行，绝不被裁切挤压） */}
+      {/* Row 3：固定 32px 底部状态跑马灯 */}
       <div className="marquee-shell relative z-20 flex h-[32px] w-full items-center overflow-hidden border-t border-hairline bg-canvas/90">
         <div className="marquee-track items-center font-mono text-[10px] uppercase tracking-[0.24em] text-ink-muted">
           {[0, 1, 2].map((dup) => (
