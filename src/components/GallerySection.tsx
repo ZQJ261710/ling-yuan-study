@@ -69,9 +69,9 @@ export default function GallerySection() {
     >
       <EditorialSectionHeader
         index="02"
-        spacedEn="G A L L E R Y"
+        spacedEn="GALLERY"
         zhTitle="画册与贴纸本"
-        metaTag={`${GALLERY_WORKS.length} ORIGINAL ARCHIVE WORKS`}
+        subtitle="设定稿、旧立绘与日常贴纸归档"
       />
 
       {/* 顶部 1px 细线分栏切换 */}

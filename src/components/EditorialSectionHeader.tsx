@@ -5,17 +5,17 @@ interface EditorialSectionHeaderProps {
   index: string;
   spacedEn: string;
   zhTitle: string;
-  metaTag?: string;
+  subtitle?: string;
 }
 
 /**
- * 统一超大双语策展章节头（带滚动触发 1px 细线伸展动效）
+ * 统一超大双语策展章节头（克制 1 句编目副标 + 滚动触发 1px 细线伸展）
  */
 export default function EditorialSectionHeader({
   index,
   spacedEn,
   zhTitle,
-  metaTag,
+  subtitle,
 }: EditorialSectionHeaderProps) {
   return (
     <motion.header
@@ -38,15 +38,15 @@ export default function EditorialSectionHeader({
           </span>
         </div>
 
-        {metaTag && (
-          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.26em] text-ink-faint">
-            <CrosshairMark className="h-2.5 w-2.5" />
-            <span>{metaTag}</span>
+        {subtitle && (
+          <div className="flex items-center gap-2 text-xs tracking-[0.14em] text-ink-muted">
+            <CrosshairMark className="h-2.5 w-2.5 shrink-0 text-ink-faint" />
+            <span className="font-mincho">{subtitle}</span>
           </div>
         )}
       </div>
 
-      {/* 滚动触发 1px 细线从左向右优雅伸展 */}
+      {/* 滚动触发 1px 细线从左向右伸展 */}
       <motion.div
         initial={{ scaleX: 0 }}
         whileInView={{ scaleX: 1 }}

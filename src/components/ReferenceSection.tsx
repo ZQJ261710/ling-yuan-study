@@ -65,9 +65,9 @@ export default function ReferenceSection() {
     >
       <EditorialSectionHeader
         index="04"
-        spacedEn="R E F E R E N C E"
+        spacedEn="REFERENCE"
         zhTitle="画师约稿卡"
-        metaTag="TURNAROUND SHEET · SWATCHES · SYSTEM PROMPT"
+        subtitle="三视图、标准色值与角色设定原稿"
       />
 
       <div className="grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">

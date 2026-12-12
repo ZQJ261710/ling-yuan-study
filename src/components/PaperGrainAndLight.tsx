@@ -7,8 +7,8 @@ interface PaperGrainAndLightProps {
 /**
  * 全站印刷感后处理与昼夜环境光影层：
  * 1. SVG feTurbulence 美术纸纤维噪点层（0.036~0.042 极轻透明度）
- * 2. 余晖模式：极克制晴空紫与暖霞边角光感
- * 3. 台灯夜晚模式：从上方/右侧自然衰减的暖金色台灯聚光晕
+ * 2. 余晖模式：边角晴空紫与浅橘过渡光感
+ * 3. 台灯夜晚模式：从上方/右侧自然衰减的局部台灯聚光晕
  */
 export default function PaperGrainAndLight({ timeOfDay }: PaperGrainAndLightProps) {
   return (

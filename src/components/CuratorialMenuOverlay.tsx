@@ -29,7 +29,7 @@ const SOUND_KEYS: AmbientSoundKey[] = ['mute', 'rain', 'breeze'];
 /**
  * 全屏反色 MENU 索引遮罩（致敬 hoshimachi-suisei.jp）：
  * - 白天点开为深藏青夜幕，夜晚点开为象牙白画幕
- * - 左侧超大超宽字距 00 TOP ~ 05 NOTES，右侧悬停浮现缩略预览与零源轻语
+ * - 左侧超大超宽字距 00 TOP ~ 05 NOTES，右侧悬停显示缩略预览与短句
  */
 export default function CuratorialMenuOverlay({
   open,

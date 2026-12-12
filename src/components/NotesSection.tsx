@@ -73,9 +73,9 @@ export default function NotesSection({ dadNotes, onScrollTop }: NotesSectionProp
     >
       <EditorialSectionHeader
         index="05"
-        spacedEn="N O T E S"
+        spacedEn="NOTES"
         zhTitle="书房碎碎念"
-        metaTag="MAGAZINE CHRONICLE · ARCHIVED LETTERS"
+        subtitle="日常笔记、杂记与留下的纸条"
       />
 
       {/* 极细横线筛选条 */}
