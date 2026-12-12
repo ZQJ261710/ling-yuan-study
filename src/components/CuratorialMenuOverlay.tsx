@@ -9,6 +9,10 @@ import {
   type StudyMode,
   type TimeOfDay,
 } from '../data/lingyuanData';
+import {
+  getClickOriginFromEvent,
+  type InkTransitionOrigin,
+} from '../utils/themeTransition';
 import { AudioWaveBars, CloseHairline, CrosshairMark } from './HairlineDecor';
 
 interface CuratorialMenuOverlayProps {
@@ -19,7 +23,7 @@ interface CuratorialMenuOverlayProps {
   onClose: () => void;
   onNavigate: (id: SectionId) => void;
   onChangeMode: (mode: StudyMode) => void;
-  onChangeTime: (time: TimeOfDay) => void;
+  onChangeTime: (time: TimeOfDay, origin?: InkTransitionOrigin) => void;
   onChangeSound: (sound: AmbientSoundKey) => void;
 }
 
@@ -242,7 +246,7 @@ export default function CuratorialMenuOverlay({
                     {idx > 0 && <span className="opacity-35">·</span>}
                     <button
                       type="button"
-                      onClick={() => onChangeTime(key)}
+                      onClick={(e) => onChangeTime(key, getClickOriginFromEvent(e))}
                       className={`border-b pb-0.5 transition-opacity ${
                         timeOfDay === key
                           ? 'border-current opacity-100'
