@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   ARCHIVE_TEMPLATES,
   POMODORO_SCHEMES,
@@ -12,6 +11,7 @@ import {
 } from '../data/lingyuanData';
 import EditorialSectionHeader from './EditorialSectionHeader';
 import { AhogeMoodMark, CheckHairline, CloseHairline, CopyHairline } from './HairlineDecor';
+import ScrollReveal from './ScrollReveal';
 
 interface WorkbenchSectionProps {
   tasks: DeskTask[];
@@ -111,13 +111,7 @@ export default function WorkbenchSection({
 
       <div className="grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
         {/* 左栏：待办清单（带专注墨点）+ 帮我拆步骤 */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.55 }}
-          className="flex flex-col gap-12 lg:col-span-6 lg:border-r lg:border-hairline lg:pr-12"
-        >
+        <ScrollReveal className="flex flex-col gap-12 lg:col-span-6 lg:border-r lg:border-hairline lg:pr-12">
           {/* 双向待办列表 */}
           <div>
             <div className="flex items-baseline justify-between border-b border-hairline pb-3">
@@ -270,16 +264,10 @@ export default function WorkbenchSection({
               </div>
             )}
           </div>
-        </motion.div>
+        </ScrollReveal>
 
         {/* 右栏：今日专注流水账本（按自然日记录）+ 快捷归档模板 */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.55, delay: 0.08 }}
-          className="flex flex-col gap-12 lg:col-span-6"
-        >
+        <ScrollReveal delayMs={80} className="flex flex-col gap-12 lg:col-span-6">
           {/* 今日专注流水账本 */}
           <div>
             <div className="flex items-baseline justify-between border-b border-hairline pb-3">
@@ -421,7 +409,7 @@ export default function WorkbenchSection({
               })}
             </div>
           </div>
-        </motion.div>
+        </ScrollReveal>
       </div>
     </section>
   );

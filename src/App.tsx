@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  COMPANION_SECTIONS,
   DESK_PROP_ACTIONS,
   INITIAL_DESK_TASKS,
   INITIAL_DIALOGUES,
   POMODORO_SCHEMES,
   POMODORO_WHISPERS,
+  SCHOLAR_SECTIONS,
   craftDadNoteReply,
   getInitialTimeOfDay,
   getTodayDateKey,
@@ -45,8 +47,8 @@ import NotesSection from './components/NotesSection';
 import OpeningCurtain from './components/OpeningCurtain';
 import PaperGrainAndLight from './components/PaperGrainAndLight';
 import PracticeSection from './components/PracticeSection';
-import ReferenceSection from './components/ReferenceSection';
 import SecretLetterModal from './components/SecretLetterModal';
+import SectionCoordinateRuler from './components/SectionCoordinateRuler';
 import StudySection from './components/StudySection';
 import WorkbenchSection from './components/WorkbenchSection';
 
@@ -122,6 +124,8 @@ export default function App() {
   const [pureMode, setPureMode] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [overDarkSection, setOverDarkSection] = useState(false);
+  const [overDarkRuler, setOverDarkRuler] = useState(false);
+  const [activeSectionId, setActiveSectionId] = useState<SectionId>('top');
   const [immersiveOpen, setImmersiveOpen] = useState(false);
 
   // 日常陪伴状态
@@ -214,40 +218,49 @@ export default function App() {
     ahoge: 0,
   });
 
-  // 监测固定顶栏是否悬浮在视图 A 的深蓝美术馆（02 GALLERY）上方
+  // 实时监测固定顶栏、右侧空间坐标标尺与深蓝暗房及当前章节的滚动位置
   useEffect(() => {
-    if (mode !== 'companion') {
-      setOverDarkSection(false);
-      return;
-    }
+    const sections = mode === 'companion' ? COMPANION_SECTIONS : SCHOLAR_SECTIONS;
 
-    const checkHeaderOverlap = () => {
-      const gallery = document.getElementById('section-gallery');
-      if (!gallery) {
+    const syncScrollSpy = () => {
+      // 1) 顶栏与坐标标尺是否覆盖深蓝美术馆暗房
+      if (mode === 'companion') {
+        const gallery = document.getElementById('section-gallery');
+        if (gallery) {
+          const rect = gallery.getBoundingClientRect();
+          setOverDarkSection(rect.top <= 42 && rect.bottom >= 22);
+          const midY = window.innerHeight * 0.5;
+          setOverDarkRuler(rect.top <= midY && rect.bottom >= midY);
+        } else {
+          setOverDarkSection(false);
+          setOverDarkRuler(false);
+        }
+      } else {
         setOverDarkSection(false);
-        return;
+        setOverDarkRuler(false);
       }
-      const rect = gallery.getBoundingClientRect();
-      setOverDarkSection(rect.top <= 42 && rect.bottom >= 22);
+
+      // 2) 当前所处章节索引（按视口 38% 基准线确定）
+      const probeY = window.innerHeight * 0.38;
+      let matched: SectionId = sections[0].id;
+      for (const sec of sections) {
+        const el = document.getElementById(`section-${sec.id}`);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= probeY) {
+          matched = sec.id;
+        }
+      }
+      setActiveSectionId(matched);
     };
 
-    const timer = window.setTimeout(checkHeaderOverlap, 60);
-    const galleryEl = document.getElementById('section-gallery');
-    let observer: IntersectionObserver | null = null;
-    if (galleryEl && typeof IntersectionObserver !== 'undefined') {
-      observer = new IntersectionObserver(() => checkHeaderOverlap(), {
-        threshold: [0, 0.02, 0.1, 0.5, 0.9, 1],
-      });
-      observer.observe(galleryEl);
-    }
-
-    window.addEventListener('scroll', checkHeaderOverlap, { passive: true });
-    window.addEventListener('resize', checkHeaderOverlap, { passive: true });
+    const timer = window.setTimeout(syncScrollSpy, 80);
+    window.addEventListener('scroll', syncScrollSpy, { passive: true });
+    window.addEventListener('resize', syncScrollSpy, { passive: true });
     return () => {
       window.clearTimeout(timer);
-      observer?.disconnect();
-      window.removeEventListener('scroll', checkHeaderOverlap);
-      window.removeEventListener('resize', checkHeaderOverlap);
+      window.removeEventListener('scroll', syncScrollSpy);
+      window.removeEventListener('resize', syncScrollSpy);
     };
   }, [mode]);
 
@@ -778,6 +791,16 @@ export default function App() {
         onChangeSound={handleChangeSound}
       />
 
+      {/* 桌面端右侧空间坐标标尺（随当前视图与暗房自动切换反色） */}
+      <SectionCoordinateRuler
+        mode={mode}
+        timeOfDay={timeOfDay}
+        activeSectionId={activeSectionId}
+        overDarkSection={overDarkRuler}
+        hidden={pureMode || menuOpen || immersiveOpen}
+        onNavigate={handleNavigate}
+      />
+
       {/* 两套彻底分家的独立视图（轻柔淡入淡出过渡） */}
       <main className="relative z-20">
         <AnimatePresence mode="wait">
@@ -808,12 +831,9 @@ export default function App() {
                 onFeedItem={(key) => triggerPropResponse(key, false)}
                 onSubmitDadNote={handleSubmitDadNote}
                 onOpenSecretLetter={() => setSecretOpen(true)}
-                onJumpToReference={() => handleNavigate('reference', 'companion')}
               />
 
               <GallerySection />
-
-              <ReferenceSection />
 
               <NotesSection
                 dadNotes={dadNotes}

@@ -179,10 +179,16 @@ export default function ImmersiveFocusOverlay({
             {/* 右：大幅安静写字的零源 */}
             <div className="order-1 flex h-full min-h-0 items-center justify-center md:order-2 md:justify-end">
               <div className="relative aspect-[4/5] w-[min(70vw,300px)] md:h-[86%] md:w-auto">
+                {isNight && (
+                  <div
+                    aria-hidden="true"
+                    className="night-plate-halo pointer-events-none absolute -inset-6"
+                  />
+                )}
                 <img
                   src={HOME_PLATES.study.src}
                   alt={HOME_PLATES.study.alt}
-                  className={`h-full w-full select-none object-contain ${
+                  className={`relative h-full w-full select-none object-contain ${
                     isNight ? 'plate-blend-night' : 'plate-blend-day-ivory'
                   }`}
                   draggable={false}
