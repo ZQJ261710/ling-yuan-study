@@ -1,12 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
-import HardcoverBookShell from './components/HardcoverBookShell';
-import StudyAtmosphereCanvas from './components/StudyAtmosphereCanvas';
-import StudyHomeSpread from './components/StudyHomeSpread';
-import GallerySpread from './components/GallerySpread';
-import WorkDeskSpread from './components/WorkDeskSpread';
-import CommissionSpread from './components/CommissionSpread';
-import DiarySpread from './components/DiarySpread';
-import SecretLetterModal from './components/SecretLetterModal';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DESK_PROP_ACTIONS,
   INITIAL_DIALOGUES,
@@ -16,254 +8,279 @@ import {
   type DeskItemKey,
   type EasterEggKey,
   type PlateKey,
-  type SpreadKey,
+  type SectionId,
   type StudyDialogue,
   type StudyMode,
   type TimeOfDay,
 } from './data/lingyuanData';
 import { disposeStudyAudio, setAmbientSound } from './utils/studyAudio';
+import CustomInkCursor from './components/CustomInkCursor';
+import CuratorialMenuOverlay from './components/CuratorialMenuOverlay';
+import FloatingHeader from './components/FloatingHeader';
+import GallerySection from './components/GallerySection';
+import HeroSection from './components/HeroSection';
+import NotesSection from './components/NotesSection';
+import OpeningCurtain from './components/OpeningCurtain';
+import PaperGrainAndLight from './components/PaperGrainAndLight';
+import ReferenceSection from './components/ReferenceSection';
+import SecretLetterModal from './components/SecretLetterModal';
+import StudySection from './components/StudySection';
+import WorkbenchSection from './components/WorkbenchSection';
 
 const DAD_NOTES_STORAGE_KEY = 'lingyuan_dad_notes_v1';
 
-function detectLocalTimeOfDay(): TimeOfDay {
-  const hour = new Date().getHours();
-  if (hour >= 6 && hour < 17) return 'day';
-  if (hour >= 17 && hour < 20) return 'dusk';
-  return 'night';
-}
-
-function loadDadNotes(): DadNote[] {
-  try {
-    const raw = window.localStorage.getItem(DAD_NOTES_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as DadNote[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function App() {
-  const [activeSpread, setActiveSpread] = useState<SpreadKey>('home');
+  const [revealed, setRevealed] = useState(false);
   const [mode, setMode] = useState<StudyMode>('companion');
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(() => detectLocalTimeOfDay());
-  const [isManualTime, setIsManualTime] = useState(false);
-
-  const [activePlate, setActivePlate] = useState<PlateKey>(() =>
-    detectLocalTimeOfDay() === 'night' ? 'lamp' : 'afternoon',
-  );
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('day');
+  const [activePlate, setActivePlate] = useState<PlateKey>('afternoon');
   const [ambientSound, setAmbientSoundState] = useState<AmbientSoundKey>('mute');
+  const [pureMode, setPureMode] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  const [hasWarmedUp, setHasWarmedUp] = useState(false);
-  const [activeEgg, setActiveEgg] = useState<EasterEggKey | null>(null);
   const [dialogue, setDialogue] = useState<StudyDialogue>(INITIAL_DIALOGUES.shy);
+  const [heroWhisper, setHeroWhisper] = useState<StudyDialogue | null>(null);
 
-  const [propCounters, setPropCounters] = useState<Record<DeskItemKey, number>>({
+  const [secretOpen, setSecretOpen] = useState(false);
+  const [secretIndex, setSecretIndex] = useState(0);
+
+  const [dadNotes, setDadNotes] = useState<DadNote[]>(() => {
+    try {
+      const saved = localStorage.getItem(DAD_NOTES_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as DadNote[];
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [];
+  });
+  const [lastNoteReceipt, setLastNoteReceipt] = useState<DadNote | null>(null);
+
+  // 记录每项互动轮播索引，避免连续点击重复台词
+  const propCursorRef = useRef<Record<DeskItemKey, number>>({
     cocoa: 0,
     cake: 0,
     bunny: 0,
     ahoge: 0,
   });
 
-  const [dadNotes, setDadNotes] = useState<DadNote[]>(loadDadNotes);
-  const [secretOpen, setSecretOpen] = useState(false);
-  const [secretIdx, setSecretIdx] = useState(0);
-
+  // 同步整站昼夜极性 data-theme
   useEffect(() => {
-    document.documentElement.setAttribute('data-time-of-day', timeOfDay);
+    document.documentElement.setAttribute('data-theme', timeOfDay);
   }, [timeOfDay]);
 
-  useEffect(() => {
-    if (isManualTime) return;
-    const timer = window.setInterval(() => {
-      setTimeOfDay(detectLocalTimeOfDay());
-    }, 60_000);
-    return () => window.clearInterval(timer);
-  }, [isManualTime]);
-
-  useEffect(() => {
-    return () => disposeStudyAudio();
-  }, []);
-
-  // Persist Dad's delivered notes cleanly in localStorage
+  // 持久化爸爸的纸条
   useEffect(() => {
     try {
-      window.localStorage.setItem(DAD_NOTES_STORAGE_KEY, JSON.stringify(dadNotes.slice(0, 30)));
+      localStorage.setItem(DAD_NOTES_STORAGE_KEY, JSON.stringify(dadNotes));
     } catch {
-      // ignore storage quota
+      // ignore storage errors
     }
   }, [dadNotes]);
 
-  // “外静内皮”自然演进：安静停留 6 秒后自然放松，无需任何说明提示
+  // 组件卸载释放 Web Audio
   useEffect(() => {
-    if (hasWarmedUp || mode === 'scholar') return;
-    const timer = window.setTimeout(() => {
-      setHasWarmedUp(true);
-      setDialogue(timeOfDay === 'night' ? INITIAL_DIALOGUES.lamp : INITIAL_DIALOGUES.relaxed);
-    }, 6000);
-    return () => window.clearTimeout(timer);
-  }, [hasWarmedUp, mode, timeOfDay]);
-
-  // Esc closes folded secret letter cleanly
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && secretOpen) setSecretOpen(false);
+    return () => {
+      disposeStudyAudio();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [secretOpen]);
+  }, []);
 
-  // 切「小小优等生」保持首页安静不跳页，仅联动 02 专注画片与轻亮「书桌工作台」书签
+  const handleRevealStart = useCallback(() => {
+    setRevealed(true);
+  }, []);
+
+  const handleNavigate = useCallback((id: SectionId) => {
+    const el = document.getElementById(`section-${id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
+
   const handleChangeMode = useCallback(
-    (next: StudyMode) => {
-      if (next === mode) return;
-      setMode(next);
-      setActiveEgg(null);
-      if (next === 'scholar') {
-        setHasWarmedUp(true);
+    (nextMode: StudyMode) => {
+      setMode(nextMode);
+      if (nextMode === 'scholar') {
         setActivePlate('study');
+        if (timeOfDay === 'night') setTimeOfDay('day');
         setDialogue(INITIAL_DIALOGUES.scholar);
       } else {
         setActivePlate(timeOfDay === 'night' ? 'lamp' : 'afternoon');
-        setDialogue(
-          timeOfDay === 'night'
-            ? INITIAL_DIALOGUES.lamp
-            : hasWarmedUp
-              ? INITIAL_DIALOGUES.relaxed
-              : INITIAL_DIALOGUES.shy,
-        );
+        setDialogue(timeOfDay === 'night' ? INITIAL_DIALOGUES.lamp : INITIAL_DIALOGUES.relaxed);
       }
     },
-    [mode, timeOfDay, hasWarmedUp],
+    [timeOfDay]
   );
 
-  // 切「台灯」自动联动 03 台灯画片；切回午后/余晖则按模式恢复 01 暖阳 / 02 专注
-  const handleSelectTime = (next: TimeOfDay) => {
-    setIsManualTime(true);
-    setTimeOfDay(next);
-    if (next === 'night') {
-      setActivePlate('lamp');
-      if (mode === 'companion') {
-        setHasWarmedUp(true);
+  const handleChangeTime = useCallback(
+    (nextTime: TimeOfDay) => {
+      setTimeOfDay(nextTime);
+      if (nextTime === 'night') {
+        setActivePlate('lamp');
         setDialogue(INITIAL_DIALOGUES.lamp);
+      } else if (activePlate === 'lamp') {
+        setActivePlate(mode === 'scholar' ? 'study' : 'afternoon');
+        setDialogue(mode === 'scholar' ? INITIAL_DIALOGUES.scholar : INITIAL_DIALOGUES.relaxed);
       }
-    } else if (activePlate === 'lamp') {
-      setActivePlate(mode === 'scholar' ? 'study' : 'afternoon');
-    }
-  };
+    },
+    [activePlate, mode]
+  );
 
-  const handleResetAutoTime = () => {
-    const detected = detectLocalTimeOfDay();
-    setIsManualTime(false);
-    setTimeOfDay(detected);
-    if (detected === 'night') {
-      setActivePlate('lamp');
+  const handleSelectPlate = useCallback((nextPlate: PlateKey) => {
+    setActivePlate(nextPlate);
+    if (nextPlate === 'lamp') {
+      setTimeOfDay('night');
+      setDialogue(INITIAL_DIALOGUES.lamp);
     } else {
-      setActivePlate(mode === 'scholar' ? 'study' : 'afternoon');
+      setTimeOfDay((prev) => (prev === 'night' ? 'day' : prev));
+      if (nextPlate === 'study') {
+        setMode('scholar');
+        setDialogue(INITIAL_DIALOGUES.scholar);
+      } else {
+        setMode('companion');
+        setDialogue(INITIAL_DIALOGUES.relaxed);
+      }
     }
-  };
+  }, []);
 
-  const handleSelectSound = (sound: AmbientSoundKey) => {
-    setAmbientSoundState(sound);
-    setAmbientSound(sound);
-  };
+  const handleChangeSound = useCallback((nextSound: AmbientSoundKey) => {
+    setAmbientSoundState(nextSound);
+    setAmbientSound(nextSound);
+  }, []);
 
-  const handleDeskProp = (key: DeskItemKey) => {
-    setHasWarmedUp(true);
-    setActiveEgg(key === 'ahoge' ? 'ahoge' : key === 'bunny' ? 'bunny' : null);
-    const prop = DESK_PROP_ACTIONS.find((p) => p.key === key);
-    if (!prop) return;
-    const idx = propCounters[key] % prop.responses.length;
-    setPropCounters((prev) => ({ ...prev, [key]: prev[key] + 1 }));
-    setDialogue(prop.responses[idx]);
-  };
-
-  const handleTriggerEgg = (key: EasterEggKey) => {
-    setHasWarmedUp(true);
-    setActiveEgg(key);
-    if (key === 'ahoge') {
-      handleDeskProp('ahoge');
-      return;
+  const triggerPropResponse = useCallback((key: DeskItemKey, showInHero = false) => {
+    const group = DESK_PROP_ACTIONS.find((item) => item.key === key);
+    if (!group || group.responses.length === 0) return;
+    const idx = propCursorRef.current[key] % group.responses.length;
+    propCursorRef.current[key] = idx + 1;
+    const reply = group.responses[idx];
+    setDialogue(reply);
+    if (showInHero) {
+      setHeroWhisper(reply);
     }
-    if (key === 'bunny') {
-      handleDeskProp('bunny');
-      return;
-    }
-    setSecretOpen(true);
+  }, []);
+
+  const handleHeroHotspot = useCallback(
+    (key: EasterEggKey) => {
+      if (key === 'hairpin') {
+        setSecretOpen(true);
+        return;
+      }
+      if (key === 'ahoge') {
+        triggerPropResponse('ahoge', true);
+      } else if (key === 'bunny') {
+        triggerPropResponse('bunny', true);
+      }
+    },
+    [triggerPropResponse]
+  );
+
+  const handleQuizOutcome = useCallback((correct: boolean, reply: string) => {
     setDialogue({
-      action: '（脸颊微红，轻轻扶住左耳上的深蓝天鹅绒丝带发夹）',
-      line: '诶，爸爸居然找到我偷偷折在发夹下面的纸条啦……只许在这里悄悄看，不许念出声。',
-      mood: 'shy',
+      action: correct
+        ? '（头顶纤细的银白呆毛开心地向上翘起，眼睛弯成月牙）'
+        : '（自然坐直身子，拿笔尖在横线本上轻轻圈出关键一步）',
+      line: reply,
+      mood: correct ? 'happy' : 'focused',
     });
-  };
+  }, []);
 
-  const handleSubmitDadNote = (content: string) => {
-    setHasWarmedUp(true);
+  const handleSubmitDadNote = useCallback((content: string) => {
     const reply = craftDadNoteReply(content);
     setDialogue(reply);
+
     const now = new Date();
-    const dateStamp = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}`;
-    const note: DadNote = {
-      id: `dad-${Date.now()}`,
+    const dateStamp = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+    const newNote: DadNote = {
+      id: `dad-note-${Date.now()}`,
       dateStamp,
       content,
       lingyuanReply: reply.line,
     };
-    setDadNotes((prev) => [note, ...prev]);
-  };
-
-  const handleDeleteDadNote = (id: string) => {
-    setDadNotes((prev) => prev.filter((n) => n.id !== id));
-  };
+    setDadNotes((prev) => [newNote, ...prev]);
+    setLastNoteReceipt(newNote);
+  }, []);
 
   return (
-    <>
-      <HardcoverBookShell
-        activeSpread={activeSpread}
+    <div className="relative min-h-[100dvh] w-full bg-canvas text-ink">
+      {/* 开屏仪式（约 1 秒轻盈上揭） */}
+      <OpeningCurtain onRevealStart={handleRevealStart} />
+
+      {/* 桌面精细指针极简墨点光标 */}
+      <CustomInkCursor timeOfDay={timeOfDay} menuOpen={menuOpen} />
+
+      {/* 全局美术纸纤维噪点与昼夜光影层 */}
+      <PaperGrainAndLight timeOfDay={timeOfDay} />
+
+      {/* 固定极简无底框悬浮顶栏 */}
+      <FloatingHeader
         mode={mode}
         timeOfDay={timeOfDay}
-        isManualTime={isManualTime}
-        onChangeSpread={setActiveSpread}
+        ambientSound={ambientSound}
         onChangeMode={handleChangeMode}
-        onSelectTime={handleSelectTime}
-        onResetAutoTime={handleResetAutoTime}
-      >
-        {activeSpread === 'home' && (
-          <StudyHomeSpread
-            activePlate={activePlate}
-            ambientSound={ambientSound}
-            dialogue={dialogue}
-            activeEgg={activeEgg}
-            latestDadNote={dadNotes[0] ?? null}
-            onSelectPlate={setActivePlate}
-            onSelectSound={handleSelectSound}
-            onTriggerEgg={handleTriggerEgg}
-            onDeskProp={handleDeskProp}
-            onQuizReact={(nextDialogue) => {
-              setHasWarmedUp(true);
-              setDialogue(nextDialogue);
-            }}
-            onSubmitDadNote={handleSubmitDadNote}
-          />
-        )}
-        {activeSpread === 'gallery' && <GallerySpread />}
-        {activeSpread === 'desk' && <WorkDeskSpread />}
-        {activeSpread === 'commission' && <CommissionSpread />}
-        {activeSpread === 'diary' && (
-          <DiarySpread dadNotes={dadNotes} onDeleteDadNote={handleDeleteDadNote} />
-        )}
-      </HardcoverBookShell>
+        onChangeTime={handleChangeTime}
+        onChangeSound={handleChangeSound}
+        onOpenMenu={() => setMenuOpen(true)}
+        onScrollTop={() => handleNavigate('top')}
+      />
 
-      {/* Realistic Optical Environmental Light Overlay across Desk & Book */}
-      <StudyAtmosphereCanvas timeOfDay={timeOfDay} mode={mode} />
+      {/* 全屏反色 MENU 索引遮罩 */}
+      <CuratorialMenuOverlay
+        open={menuOpen}
+        mode={mode}
+        timeOfDay={timeOfDay}
+        ambientSound={ambientSound}
+        onClose={() => setMenuOpen(false)}
+        onNavigate={handleNavigate}
+        onChangeMode={handleChangeMode}
+        onChangeTime={handleChangeTime}
+        onChangeSound={handleChangeSound}
+      />
 
-      {/* Pearl Hairpin Folded Secret Letter Modal */}
+      {/* 纵向策展六大章节 */}
+      <main className="relative z-20">
+        <HeroSection
+          revealed={revealed}
+          activePlate={activePlate}
+          timeOfDay={timeOfDay}
+          mode={mode}
+          pureMode={pureMode}
+          heroWhisper={heroWhisper}
+          onSelectPlate={handleSelectPlate}
+          onTogglePureMode={() => setPureMode((v) => !v)}
+          onTriggerHotspot={handleHeroHotspot}
+          onDismissWhisper={() => setHeroWhisper(null)}
+          onScrollToStudy={() => handleNavigate('study')}
+        />
+
+        <StudySection
+          dialogue={dialogue}
+          lastNoteReceipt={lastNoteReceipt}
+          onFeedItem={(key) => triggerPropResponse(key, false)}
+          onQuizOutcome={handleQuizOutcome}
+          onSubmitDadNote={handleSubmitDadNote}
+          onOpenSecretLetter={() => setSecretOpen(true)}
+        />
+
+        <GallerySection />
+
+        <WorkbenchSection />
+
+        <ReferenceSection />
+
+        <NotesSection dadNotes={dadNotes} onScrollTop={() => handleNavigate('top')} />
+      </main>
+
+      {/* 深蓝珍珠发夹秘密信笺弹窗 */}
       <SecretLetterModal
         open={secretOpen}
-        index={secretIdx}
-        onChangeIndex={setSecretIdx}
+        index={secretIndex}
+        onChangeIndex={setSecretIndex}
         onClose={() => setSecretOpen(false)}
       />
-    </>
+    </div>
   );
 }
