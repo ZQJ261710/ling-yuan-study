@@ -7,65 +7,77 @@
  * ============================================================================ */
 :root,
 [data-theme='day'] {
-  --header-height: 58px;
+  --header-height: 62px;
   --bg-canvas: #faf8f0;
-  --bg-elevated: #f3efe2;
+  --bg-elevated: #f1ecdd;
   --ink-primary: #101828;
-  --ink-secondary: #2c384e;
-  --ink-muted: #5c687e;
-  --ink-faint: rgba(16, 24, 40, 0.34);
-  --line-hairline: rgba(16, 24, 40, 0.16);
-  --line-strong: rgba(16, 24, 40, 0.42);
-  --accent-blue: #4f75c2;
-  --accent-violet: #7c5cbf;
-  --accent-gold: #b88b3b;
-  --accent-blush: #df8298;
+  --ink-secondary: #263247;
+  --ink-muted: #4b566b;
+  --ink-faint: rgba(16, 24, 40, 0.56);
+  --line-hairline: rgba(16, 24, 40, 0.18);
+  --line-strong: rgba(16, 24, 40, 0.48);
+  --accent-blue: #1b3578;
+  --accent-violet: #6d4eb0;
+  --accent-gold: #a67a2e;
+  --accent-blush: #d4728a;
+  --cta-primary-bg: #1b3578;
+  --cta-primary-hover: #14285e;
+  --cta-primary-ink: #faf8f0;
+  --cta-primary-border: #1b3578;
   --menu-bg: #101828;
   --menu-ink: #faf8f0;
-  --menu-muted: rgba(250, 248, 240, 0.62);
-  --menu-line: rgba(250, 248, 240, 0.18);
+  --menu-muted: rgba(250, 248, 240, 0.68);
+  --menu-line: rgba(250, 248, 240, 0.2);
   --selection-bg: rgba(124, 92, 191, 0.2);
   color-scheme: light;
 }
 
 [data-theme='dusk'] {
   --bg-canvas: #faf8f0;
-  --bg-elevated: #f3eef0;
+  --bg-elevated: #f1ebf0;
   --ink-primary: #101828;
-  --ink-secondary: #2d374e;
-  --ink-muted: #5f6780;
-  --ink-faint: rgba(16, 24, 40, 0.34);
-  --line-hairline: rgba(16, 24, 40, 0.16);
-  --line-strong: rgba(16, 24, 40, 0.42);
-  --accent-blue: #5273c4;
-  --accent-violet: #7c5cbf;
-  --accent-gold: #c9865b;
-  --accent-blush: #e2869a;
+  --ink-secondary: #283247;
+  --ink-muted: #4e566e;
+  --ink-faint: rgba(16, 24, 40, 0.56);
+  --line-hairline: rgba(16, 24, 40, 0.18);
+  --line-strong: rgba(16, 24, 40, 0.48);
+  --accent-blue: #1b3578;
+  --accent-violet: #6d4eb0;
+  --accent-gold: #b8784e;
+  --accent-blush: #d6768c;
+  --cta-primary-bg: #1b3578;
+  --cta-primary-hover: #14285e;
+  --cta-primary-ink: #faf8f0;
+  --cta-primary-border: #1b3578;
   --menu-bg: #101828;
   --menu-ink: #faf8f0;
-  --menu-muted: rgba(250, 248, 240, 0.62);
-  --menu-line: rgba(250, 248, 240, 0.18);
+  --menu-muted: rgba(250, 248, 240, 0.68);
+  --menu-line: rgba(250, 248, 240, 0.2);
   --selection-bg: rgba(124, 92, 191, 0.22);
   color-scheme: light;
 }
 
 [data-theme='night'] {
   --bg-canvas: #0b1120;
-  --bg-elevated: #121a2e;
-  --ink-primary: #f2f4fa;
-  --ink-secondary: #cbd5e7;
-  --ink-muted: #8f9cb6;
-  --ink-faint: rgba(242, 244, 250, 0.32);
-  --line-hairline: rgba(242, 244, 250, 0.16);
-  --line-strong: rgba(242, 244, 250, 0.42);
+  --bg-elevated: #141e36;
+  --ink-primary: #f4f6fc;
+  --ink-secondary: #d2dcf0;
+  --ink-muted: #a4b2cb;
+  --ink-faint: rgba(242, 244, 250, 0.58);
+  --line-hairline: rgba(242, 244, 250, 0.2);
+  --line-strong: rgba(242, 244, 250, 0.48);
   --accent-blue: #8cb2f5;
   --accent-violet: #b69cf5;
   --accent-gold: #f5d68c;
   --accent-blush: #f2a0b3;
+  --cta-primary-bg: #faf8f0;
+  --cta-primary-hover: #dce8ff;
+  --cta-primary-ink: #0b1120;
+  --cta-primary-border: #faf8f0;
   --menu-bg: #faf8f0;
   --menu-ink: #101828;
-  --menu-muted: rgba(16, 24, 40, 0.58);
-  --menu-line: rgba(16, 24, 40, 0.16);
+  --menu-muted: rgba(16, 24, 40, 0.65);
+  --menu-line: rgba(16, 24, 40, 0.18);
   --selection-bg: rgba(182, 156, 245, 0.28);
   color-scheme: dark;
 }
@@ -442,14 +454,66 @@ html.is-ink-transitioning section {
   --bg-elevated: #121b30;
   --ink-primary: #faf8f0;
   --ink-secondary: #d5dceb;
-  --ink-muted: rgba(250, 248, 240, 0.68);
-  --ink-faint: rgba(250, 248, 240, 0.42);
-  --line-hairline: rgba(250, 248, 240, 0.2);
-  --line-strong: rgba(250, 248, 240, 0.44);
+  --ink-muted: rgba(250, 248, 240, 0.78);
+  --ink-faint: rgba(250, 248, 240, 0.6);
+  --line-hairline: rgba(250, 248, 240, 0.22);
+  --line-strong: rgba(250, 248, 240, 0.48);
   --accent-blue: #8cb2f5;
   --accent-violet: #b69cf5;
   --accent-gold: #f5d68c;
+  --cta-primary-bg: #faf8f0;
+  --cta-primary-hover: #dce8ff;
+  --cta-primary-ink: #0b1120;
+  --cta-primary-border: #faf8f0;
   color: var(--ink-primary);
+}
+
+/* ============================================================================
+ * 9. 博朗精密仪表按钮、刻度进度轨道与底栏呼吸引导箭头
+ * ============================================================================ */
+.btn-primary-cobalt {
+  background-color: var(--cta-primary-bg);
+  color: var(--cta-primary-ink);
+  border: 1px solid var(--cta-primary-border);
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    transform 150ms ease;
+}
+
+.btn-primary-cobalt:hover {
+  background-color: var(--cta-primary-hover);
+  border-color: var(--cta-primary-hover);
+}
+
+.btn-primary-cobalt:active {
+  transform: translateY(1px);
+}
+
+.braun-ruler-ticks {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--line-strong) 0,
+    var(--line-strong) 1px,
+    transparent 1px,
+    transparent 10%
+  );
+}
+
+@keyframes arrow-breathe-down {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(2.5px);
+  }
+}
+
+.arrow-breathe-down {
+  display: inline-block;
+  animation: arrow-breathe-down 2.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -458,7 +522,8 @@ html.is-ink-transitioning section {
   }
   .marquee-track,
   .scroll-hairline-anim,
-  .komorebi-mote {
+  .komorebi-mote,
+  .arrow-breathe-down {
     animation: none;
   }
 }

@@ -18,6 +18,7 @@ interface FloatingHeaderProps {
   timeOfDay: TimeOfDay;
   ambientSound: AmbientSoundKey;
   overDarkSection: boolean;
+  focusDimmed?: boolean;
   onChangeMode: (mode: StudyMode) => void;
   onChangeTime: (time: TimeOfDay, origin?: InkTransitionOrigin) => void;
   onChangeSound: (sound: AmbientSoundKey) => void;
@@ -39,6 +40,7 @@ export default function FloatingHeader({
   timeOfDay,
   ambientSound,
   overDarkSection,
+  focusDimmed = false,
   onChangeMode,
   onChangeTime,
   onChangeSound,
@@ -88,12 +90,13 @@ export default function FloatingHeader({
   };
 
   const invertOverDarkroom = timeOfDay !== 'night' && overDarkSection;
+  const shouldDim = focusDimmed && !envOpen;
 
   return (
     <header
-      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-4 transition-colors duration-300 sm:px-8 sm:py-4 lg:px-10 ${
+      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-3 transition-all duration-300 sm:px-8 sm:py-3.5 lg:px-10 ${
         invertOverDarkroom ? 'header-darkroom-invert' : ''
-      }`}
+      } ${shouldDim ? 'opacity-[0.55] hover:opacity-100 focus-within:opacity-100' : 'opacity-100'}`}
     >
       {/* 滚动后浮现的极轻同色羽化顶幕，无卡片框线，防止正文与顶栏撞字 */}
       <div
@@ -104,45 +107,40 @@ export default function FloatingHeader({
       />
 
       <div className="mx-auto flex max-w-[1640px] items-center justify-between gap-3">
-        {/* 锚点 1 + 2：品牌字标 + 主视图切换器（日常陪伴 | 小小优等生） */}
-        <div className="pointer-events-auto flex min-w-0 items-center gap-4 sm:gap-7">
+        {/* 锚点 1 + 2：品牌字标 + 分段式高可示性双视图切换器 */}
+        <div className="pointer-events-auto flex min-w-0 items-center gap-4 sm:gap-6">
           <button
             type="button"
             onClick={onScrollTop}
-            className="shrink-0 whitespace-nowrap font-display text-xs font-medium uppercase tracking-[0.24em] text-ink transition-colors hover:text-cobalt sm:text-sm sm:tracking-[0.34em]"
+            className="shrink-0 whitespace-nowrap font-display text-[13px] font-medium uppercase tracking-[0.24em] text-ink transition-colors hover:text-cobalt sm:text-sm sm:tracking-[0.32em]"
           >
             LING YUAN
           </button>
 
-          <span aria-hidden="true" className="hidden h-3.5 w-px bg-hairline-strong sm:block" />
-
           <nav
             aria-label="主视图切换"
-            className="hidden items-center gap-4 whitespace-nowrap text-xs tracking-[0.16em] sm:flex"
+            className="hidden items-center border border-hairline-strong bg-canvas/85 whitespace-nowrap sm:flex"
           >
             <button
               type="button"
               onClick={() => onChangeMode('companion')}
               aria-current={mode === 'companion' ? 'page' : undefined}
-              className={`whitespace-nowrap border-b pb-0.5 font-mincho transition-colors ${
+              className={`whitespace-nowrap px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
                 mode === 'companion'
-                  ? 'border-ink font-medium text-ink'
-                  : 'border-transparent text-ink-muted hover:text-ink'
+                  ? 'bg-ink font-medium text-canvas'
+                  : 'text-ink-secondary hover:bg-surface hover:text-ink'
               }`}
             >
               日常陪伴
             </button>
-            <span aria-hidden="true" className="text-ink-faint">
-              |
-            </span>
             <button
               type="button"
               onClick={() => onChangeMode('scholar')}
               aria-current={mode === 'scholar' ? 'page' : undefined}
-              className={`whitespace-nowrap border-b pb-0.5 font-mincho transition-colors ${
+              className={`whitespace-nowrap border-l border-hairline-strong px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
                 mode === 'scholar'
-                  ? 'border-cobalt font-medium text-cobalt'
-                  : 'border-transparent text-ink-muted hover:text-ink'
+                  ? 'btn-primary-cobalt border-l-0 font-medium'
+                  : 'text-ink-secondary hover:bg-surface hover:text-ink'
               }`}
             >
               小小优等生
@@ -166,7 +164,7 @@ export default function FloatingHeader({
                 ? `点击静音（${AMBIENT_SOUND_LABELS[ambientSound]}）`
                 : '点击开启书房白噪音'
             }
-            className="inline-flex h-6 w-6 items-center justify-center transition-opacity hover:opacity-100"
+            className="inline-flex h-7 w-7 items-center justify-center transition-opacity hover:opacity-100"
           >
             <AudioWaveBars active={ambientSound !== 'mute'} />
           </button>
@@ -178,14 +176,14 @@ export default function FloatingHeader({
               onClick={() => setEnvOpen((v) => !v)}
               aria-expanded={envOpen}
               aria-haspopup="dialog"
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b pb-0.5 text-[11px] tracking-[0.14em] transition-colors sm:text-xs ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b pb-0.5 text-[13px] tracking-[0.12em] transition-colors ${
                 envOpen
                   ? 'border-cobalt text-cobalt'
-                  : 'border-transparent text-ink-secondary hover:border-ink hover:text-ink'
+                  : 'border-transparent text-ink hover:border-ink'
               }`}
             >
               <span className="font-mincho">环境</span>
-              <span className="font-mono text-[10px] text-ink-muted">
+              <span className="font-mono text-[12px] text-ink-muted">
                 · {TIME_LABELS[timeOfDay]}
               </span>
             </button>
@@ -204,10 +202,10 @@ export default function FloatingHeader({
                 >
                   {/* 光影设置（保留精确点击坐标墨水扩散） */}
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-ink-faint">
+                    <p className="font-mono text-[11.5px] uppercase tracking-[0.2em] text-ink-muted">
                       LIGHTING · 光影
                     </p>
-                    <div className="mt-2.5 grid grid-cols-3 border border-hairline">
+                    <div className="mt-2.5 grid grid-cols-3 border border-hairline-strong">
                       {TIME_KEYS.map((key, idx) => {
                         const active = timeOfDay === key;
                         return (
@@ -216,11 +214,11 @@ export default function FloatingHeader({
                             type="button"
                             onClick={(e) => onChangeTime(key, getClickOriginFromEvent(e))}
                             aria-pressed={active}
-                            className={`py-2 text-center font-mincho text-xs tracking-[0.14em] transition-colors ${
-                              idx > 0 ? 'border-l border-hairline' : ''
+                            className={`py-2 text-center font-mincho text-[13px] tracking-[0.12em] transition-colors ${
+                              idx > 0 ? 'border-l border-hairline-strong' : ''
                             } ${
                               active
-                                ? 'bg-ink text-canvas'
+                                ? 'bg-ink font-medium text-canvas'
                                 : 'text-ink-secondary hover:bg-surface hover:text-ink'
                             }`}
                           >
@@ -234,12 +232,12 @@ export default function FloatingHeader({
                   {/* 白噪音设置 */}
                   <div className="mt-4 border-t border-hairline pt-3.5">
                     <div className="flex items-center justify-between">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-ink-faint">
+                      <p className="font-mono text-[11.5px] uppercase tracking-[0.2em] text-ink-muted">
                         AMBIENT · 白噪音
                       </p>
                       <AudioWaveBars active={ambientSound !== 'mute'} />
                     </div>
-                    <div className="mt-2.5 grid grid-cols-3 border border-hairline">
+                    <div className="mt-2.5 grid grid-cols-3 border border-hairline-strong">
                       {SOUND_KEYS.map((key, idx) => {
                         const active = ambientSound === key;
                         return (
@@ -248,11 +246,11 @@ export default function FloatingHeader({
                             type="button"
                             onClick={() => onChangeSound(key)}
                             aria-pressed={active}
-                            className={`py-2 text-center font-mincho text-xs tracking-[0.14em] transition-colors ${
-                              idx > 0 ? 'border-l border-hairline' : ''
+                            className={`py-2 text-center font-mincho text-[13px] tracking-[0.12em] transition-colors ${
+                              idx > 0 ? 'border-l border-hairline-strong' : ''
                             } ${
                               active
-                                ? 'bg-ink text-canvas'
+                                ? 'bg-ink font-medium text-canvas'
                                 : 'text-ink-secondary hover:bg-surface hover:text-ink'
                             }`}
                           >
@@ -277,7 +275,7 @@ export default function FloatingHeader({
               onOpenMenu();
             }}
             aria-label="打开全屏目录索引"
-            className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-0.5 font-display text-[11px] font-medium uppercase tracking-[0.26em] text-ink transition-colors hover:text-nebula sm:gap-2.5 sm:text-[13px] sm:tracking-[0.34em]"
+            className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-0.5 font-display text-[13px] font-medium uppercase tracking-[0.24em] text-ink transition-colors hover:text-nebula sm:gap-2.5 sm:tracking-[0.32em]"
           >
             <span>MENU</span>
             <span className="flex flex-col items-end gap-[4px]" aria-hidden="true">

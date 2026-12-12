@@ -159,3 +159,23 @@ export function CopyHairline({ className = 'h-3.5 w-3.5' }: { className?: string
     </svg>
   );
 }
+
+/**
+ * 博朗风格极简 1px 机械齿轮线稿（用于渐进式披露「设置」触发器，替代 Lucide/Emoji）
+ */
+export function GearHairline({ className = 'h-3.5 w-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.15"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="2.6" />
+      <circle cx="8" cy="8" r="5.3" strokeDasharray="1.8 1.5" />
+      <path d="M8 1.1V2.6M8 13.4V14.9M1.1 8H2.6M13.4 8H14.9M3.1 3.1L4.2 4.2M11.8 11.8L12.9 12.9M12.9 3.1L11.8 4.2M4.2 11.8L3.1 12.9" />
+    </svg>
+  );
+}
