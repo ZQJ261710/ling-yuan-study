@@ -276,9 +276,9 @@ export function disposeStudyAudio(): void {
 }
 
 /**
- * 专注计时归零时使用原生 Web Audio API 合成一声清脆轻柔的双音桌面铃声（不依赖任何外部音频文件）。
+ * 专注结束提示音：温和的双音风铃（E5 → B5，轻柔收尾）。
  */
-export function playFocusChime(): void {
+export function playFocusCompleteChime(): void {
   if (typeof window === 'undefined') return;
   const AudioContextClass =
     window.AudioContext ??
@@ -294,8 +294,8 @@ export function playFocusChime(): void {
 
   const now = ctx.currentTime + 0.02;
   const notes = [
-    { freq: 659.25, delay: 0, duration: 1.05, peak: 0.11 }, // E5
-    { freq: 987.77, delay: 0.16, duration: 1.25, peak: 0.09 }, // B5
+    { freq: 659.25, delay: 0, duration: 1.15, peak: 0.1 }, // E5
+    { freq: 987.77, delay: 0.18, duration: 1.35, peak: 0.085 }, // B5
   ];
 
   notes.forEach(({ freq, delay, duration, peak }) => {
@@ -309,10 +309,10 @@ export function playFocusChime(): void {
 
     harmonic.type = 'triangle';
     harmonic.frequency.setValueAtTime(freq * 2, now + delay);
-    harmonicGain.gain.setValueAtTime(0.18, now + delay);
+    harmonicGain.gain.setValueAtTime(0.16, now + delay);
 
     gain.gain.setValueAtTime(0.0001, now + delay);
-    gain.gain.linearRampToValueAtTime(peak, now + delay + 0.015);
+    gain.gain.linearRampToValueAtTime(peak, now + delay + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration);
 
     osc.connect(gain);
@@ -329,5 +329,56 @@ export function playFocusChime(): void {
     if (ctx.state !== 'closed') {
       void ctx.close().catch(() => undefined);
     }
-  }, 1700);
+  }, 1850);
+}
+
+/**
+ * 休息结束提示音：清脆干练的单音铃（A5），与专注结束双音风铃明显区分。
+ */
+export function playBreakCompleteChime(): void {
+  if (typeof window === 'undefined') return;
+  const AudioContextClass =
+    window.AudioContext ??
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextClass) return;
+
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioContextClass();
+  } catch {
+    return;
+  }
+
+  const now = ctx.currentTime + 0.02;
+  const duration = 0.85;
+  const osc = ctx.createOscillator();
+  const overtone = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const overtoneGain = ctx.createGain();
+
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(880, now); // A5
+
+  overtone.type = 'sine';
+  overtone.frequency.setValueAtTime(1760, now); // A6 crisp sheen
+  overtoneGain.gain.setValueAtTime(0.22, now);
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(0.11, now + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  osc.connect(gain);
+  overtone.connect(overtoneGain).connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start(now);
+  overtone.start(now);
+  osc.stop(now + duration + 0.04);
+  overtone.stop(now + duration + 0.04);
+
+  window.setTimeout(() => {
+    if (ctx.state !== 'closed') {
+      void ctx.close().catch(() => undefined);
+    }
+  }, 1150);
 }

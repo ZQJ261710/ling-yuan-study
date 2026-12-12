@@ -1,20 +1,42 @@
 export type StudyMode = 'companion' | 'scholar';
 export type TimeOfDay = 'day' | 'dusk' | 'night';
 export type PlateKey = 'afternoon' | 'study' | 'lamp';
-export type SectionId = 'top' | 'study' | 'gallery' | 'workbench' | 'reference' | 'notes';
+export type CompanionSectionId = 'top' | 'study' | 'gallery' | 'reference' | 'notes';
+export type ScholarSectionId = 'focus-stage' | 'workbench' | 'practice';
+export type SectionId = CompanionSectionId | ScholarSectionId;
 export type AhogeMood = 'happy' | 'focused' | 'shy';
 export type EasterEggKey = 'ahoge' | 'bunny' | 'hairpin';
 export type DeskItemKey = 'cocoa' | 'cake' | 'bunny' | 'ahoge';
-export type ScholarActionKey = 'quiz' | 'breakdown' | 'stats' | 'break5';
 export type AmbientSoundKey = 'mute' | 'rain' | 'breeze';
 export type GalleryTab = 'illustrations' | 'stickers';
 export type DiaryFilterTag = '全部' | '书房日常' | '歪理集锦' | '优等生笔记' | '爸爸的纸条';
 
+export type PomodoroSchemeKey = '25-5' | '50-10';
+export type PomodoroPhase = 'focus' | 'shortBreak' | 'longBreak';
+
+export interface PomodoroSchemeConfig {
+  key: PomodoroSchemeKey;
+  label: string;
+  focusMinutes: number;
+  shortBreakMinutes: number;
+  longBreakMinutes: number;
+  cyclesPerLongBreak: number;
+}
+
+export interface FocusLedgerEntry {
+  id: string;
+  startTime: string;
+  endTime: string;
+  minutes: number;
+  taskTitle: string;
+  scheme: PomodoroSchemeKey;
+}
+
 export interface CuratorialSectionMeta {
   id: SectionId;
+  view: StudyMode;
   index: string;
   enTitle: string;
-  spacedEn: string;
   zhTitle: string;
   previewSrc: string;
   whisper: string;
@@ -64,6 +86,7 @@ export interface DailyQuizItem {
   id: string;
   category: string;
   question: string;
+  hint: string;
   options: string[];
   correctIndex: number;
   correctReply: string;
@@ -130,6 +153,8 @@ export interface DeskTask {
   text: string;
   done: boolean;
   priority: 'normal' | 'focus';
+  /** 完成专注后自动累加的深钴蓝墨点计数 */
+  pomodoros: number;
 }
 
 export interface SecretNote {
@@ -153,7 +178,37 @@ export interface FocusDailyStats {
   date: string;
   sessions: number;
   totalMinutes: number;
+  entries: FocusLedgerEntry[];
 }
+
+export const POMODORO_SCHEMES: Record<PomodoroSchemeKey, PomodoroSchemeConfig> = {
+  '25-5': {
+    key: '25-5',
+    label: '标准 25/5',
+    focusMinutes: 25,
+    shortBreakMinutes: 5,
+    longBreakMinutes: 15,
+    cyclesPerLongBreak: 4,
+  },
+  '50-10': {
+    key: '50-10',
+    label: '深度 50/10',
+    focusMinutes: 50,
+    shortBreakMinutes: 10,
+    longBreakMinutes: 20,
+    cyclesPerLongBreak: 4,
+  },
+};
+
+export const POMODORO_WHISPERS = {
+  idle: '选好这轮要做的事，准备好了就按开始。',
+  focusing: '各自忙手上的事，时间到了我会叫你。',
+  paused: '先停一下也行，记好刚才停在哪一行。',
+  shortBreak: (mins: number) => `这一轮结束了。离开屏幕${mins === 10 ? '十' : '五'}分钟，去倒杯水。`,
+  longBreak: (mins: number) =>
+    `已经四轮了。别硬撑，好好歇${mins === 20 ? '二十' : '十五'}分钟再回来。`,
+  breakFinished: '休息时间到。准备好了就点开始吧。',
+};
 
 export const SITE_META = {
   name: '零源',
@@ -164,66 +219,95 @@ export const SITE_META = {
   turnaroundSheet: assetUrl('assets/reference/turnaround-sheet.webp'),
 };
 
-export const CURATORIAL_SECTIONS: CuratorialSectionMeta[] = [
+/**
+ * 视图 A「日常陪伴」专属目录（纯粹展示、档案、画册与碎碎念，无番茄钟与待办）
+ */
+export const COMPANION_SECTIONS: CuratorialSectionMeta[] = [
   {
     id: 'top',
+    view: 'companion',
     index: '00',
     enTitle: 'TOP',
-    spacedEn: 'T O P',
-    zhTitle: '书房首屏',
+    zhTitle: '展览首屏',
     previewSrc: assetUrl('assets/plates/plate-afternoon.png'),
     whisper: '窗台晒暖了，今天的字比昨天整齐。',
-    tag: 'ARCHIVE NO. 01',
+    tag: 'EXHIBITION 01',
   },
   {
     id: 'study',
+    view: 'companion',
     index: '01',
     enTitle: 'STUDY',
-    spacedEn: 'S T U D Y',
-    zhTitle: '日常对话与小测',
-    previewSrc: assetUrl('assets/plates/plate-study.png'),
-    whisper: '热可可先放两分钟，旁边的题可以先看一眼。',
-    tag: 'DAILY INTERACTION',
+    zhTitle: '日常互动与纸条',
+    previewSrc: assetUrl('assets/plates/plate-afternoon.png'),
+    whisper: '热可可先放两分钟，桌角可以留一张纸条。',
+    tag: 'DAILY COMPANION',
   },
   {
     id: 'gallery',
+    view: 'companion',
     index: '02',
     enTitle: 'GALLERY',
-    spacedEn: 'G A L L E R Y',
-    zhTitle: '画册与贴纸本',
+    zhTitle: '深蓝美术馆暗房',
     previewSrc: assetUrl('assets/gallery/illustrations/01-sunlit-design.webp'),
     whisper: '设定稿、旧立绘与日常贴纸按原比例收在这里。',
     tag: '21 ARCHIVED WORKS',
   },
   {
-    id: 'workbench',
-    index: '03',
-    enTitle: 'WORKBENCH',
-    spacedEn: 'W O R K B E N C H',
-    zhTitle: '书桌工作台',
-    previewSrc: assetUrl('assets/plates/plate-study.png'),
-    whisper: '把要做的事拆成三步，写完一件勾掉一件。',
-    tag: 'TASKS & BREAKDOWN',
-  },
-  {
     id: 'reference',
-    index: '04',
+    view: 'companion',
+    index: '03',
     enTitle: 'REFERENCE',
-    spacedEn: 'R E F E R E N C E',
-    zhTitle: '画师约稿卡',
+    zhTitle: '角色档案与约稿卡',
     previewSrc: assetUrl('assets/reference/turnaround-sheet.webp'),
     whisper: '三视图、标准色值和设定原稿都理整齐了。',
     tag: 'COMMISSION SHEET',
   },
   {
     id: 'notes',
-    index: '05',
+    view: 'companion',
+    index: '04',
     enTitle: 'NOTES',
-    spacedEn: 'N O T E S',
     zhTitle: '书房碎碎念',
     previewSrc: assetUrl('assets/plates/plate-lamp.png'),
     whisper: '日常杂记、学习笔记，还有桌角收起来的纸条。',
     tag: 'CHRONICLE & NOTES',
+  },
+];
+
+/**
+ * 视图 B「小小优等生」专属目录（纯粹番茄钟、任务账本与短休练习，无画册与人设墙）
+ */
+export const SCHOLAR_SECTIONS: CuratorialSectionMeta[] = [
+  {
+    id: 'focus-stage',
+    view: 'scholar',
+    index: '00',
+    enTitle: 'FOCUS STAGE',
+    zhTitle: '番茄钟专注舞台',
+    previewSrc: assetUrl('assets/plates/plate-study.png'),
+    whisper: '各自忙手上的事，时间到了我会叫你。',
+    tag: 'POMODORO STUDIO',
+  },
+  {
+    id: 'workbench',
+    view: 'scholar',
+    index: '01',
+    enTitle: 'WORKBENCH',
+    zhTitle: '任务清单与专注账本',
+    previewSrc: assetUrl('assets/plates/plate-study.png'),
+    whisper: '每跑完一轮专注，就在对应任务旁边点一枚墨点。',
+    tag: 'TASKS & LEDGER',
+  },
+  {
+    id: 'practice',
+    view: 'scholar',
+    index: '02',
+    enTitle: 'PRACTICE',
+    zhTitle: '每日一题与短休抽题',
+    previewSrc: assetUrl('assets/plates/plate-study.png'),
+    whisper: '歇五分钟的间隙，顺手换一道短题换换脑子。',
+    tag: '14 LOGIC PUZZLES',
   },
 ];
 
@@ -238,13 +322,6 @@ export const AMBIENT_SOUND_LABELS: Record<AmbientSoundKey, string> = {
   rain: '细雨',
   breeze: '微风',
 };
-
-export const SCHOLAR_ACTIONS: { key: ScholarActionKey; label: string }[] = [
-  { key: 'quiz', label: '抽一道题' },
-  { key: 'breakdown', label: '帮我拆步骤' },
-  { key: 'stats', label: '今日专注记录' },
-  { key: 'break5', label: '休息五分钟' },
-];
 
 /**
  * ============================================================================
@@ -535,6 +612,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     category: '逻辑小谜题',
     question:
       '书桌上有 3 个合着的笔盒，标签全部贴错了（分别写着“钢笔”“铅笔”“混合”）。只打开一个盒子看一支笔，就能确定全部标签，该开哪一个？',
+    hint: '注意“全部贴错”这个硬条件：哪个盒子排除掉自身标签后，剩下的可能最少？',
     options: ['写着“混合”的盒子', '写着“钢笔”的盒子', '写着“铅笔”的盒子'],
     correctIndex: 0,
     correctReply: '答得这么快？那明天我得去书架最上层翻一道难一点的了。',
@@ -545,6 +623,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-2',
     category: '天文冷知识',
     question: '太阳系八大行星中，哪一颗自转一圈（一天）的时间比绕太阳公转一圈（一年）还要长？',
+    hint: '提示：它也是太阳系里少数自东向西反向自转、转速极慢的内行星。',
     options: ['金星', '水星', '火星'],
     correctIndex: 0,
     correctReply: '对，是金星。记性这么好，这道白送你一分。',
@@ -555,6 +634,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-3',
     category: '编程常识',
     question: '当浏览器请求的静态图片路径拼错找不到文件时，HTTP 服务器通常返回哪个状态码？',
+    hint: '4xx 代表客户端请求资源问题，3xx 是跳转，5xx 是服务端故障。',
     options: ['404', '301', '502'],
     correctIndex: 0,
     correctReply: '没错，所以每次发版前都要先核对静态路径前缀，省得回头抓 404。',
@@ -565,6 +645,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-4',
     category: '数学直觉',
     question: '把一张普通白纸对折 10 次后，层数最接近下面哪个数字？',
+    hint: '每对折一次层数乘以 2，不是加 2。',
     options: ['1024 层', '20 层', '512 层'],
     correctIndex: 0,
     correctReply: '对，2 的 10 次方正好是 1024。心算挺稳。',
@@ -574,6 +655,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-5',
     category: '自然冷知识',
     question: '为什么下雨后泥土和草地常会散发一股清新的“雨后泥土味”？',
+    hint: '这种气味在久旱初雨时最明显，来源就在土壤表层里的微生物。',
     options: ['土壤放线菌释放的土臭素', '雨水本身自带的矿物质香气', '树叶叶绿素被水溶解'],
     correctIndex: 0,
     correctReply: '连土臭素都知道，那下次下雨听窗外雨声时你不用我科普了。',
@@ -584,6 +666,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-6',
     category: '经典逻辑',
     question: '池塘里的睡莲每天面积翻倍，第 30 天刚好铺满整个池塘。铺满一半池塘是第几天？',
+    hint: '不要从第 1 天顺着算，直接从第 30 天往前倒推一天。',
     options: ['第 29 天', '第 15 天', '第 25 天'],
     correctIndex: 0,
     correctReply: '一眼就看穿了，没被“一半等于 15”带偏。',
@@ -593,6 +676,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-7',
     category: '色彩光学',
     question: '屏幕像素（RGB 加色）与水彩颜料（CMY 减色）各自把三原色等量混合，理论结果更接近？',
+    hint: '发光像素越叠越亮，颜料则是把更多波长的光吸收掉。',
     options: ['光色接近白，颜料接近深灰黑', '两者都变成纯白色', '光色接近黑，颜料接近纯白'],
     correctIndex: 0,
     correctReply: '对，屏幕上调光和纸上调颜料正好反过来。',
@@ -602,6 +686,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-8',
     category: '脑筋急转弯',
     question: '一本书正文共 100 页，从第 1 页翻到第 100 页，实际一共只有多少张纸？',
+    hint: '摸一下实体书的一张纸，看看它上面印了几个页码。',
     options: ['50 张纸', '100 张纸', '99 张纸'],
     correctIndex: 0,
     correctReply: '答对了。每张纸有正反两面，没上当。',
@@ -611,6 +696,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-9',
     category: '动物常识',
     question: '垂耳兔和大多数兔子的视野接近 360 度，但它们唯一看不清的盲区通常在哪里？',
+    hint: '它的双眼长在头部最外侧，所以最容易露怯的是正中央极近的位置。',
     options: ['正鼻尖正前方一小块', '左右两侧正上方', '正后方'],
     correctIndex: 0,
     correctReply: '对，所以递胡萝卜时要稍微离鼻尖远一点，不然它得靠胡须找。',
@@ -621,6 +707,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-10',
     category: '计算机小史',
     question: '程序报错常叫“Bug”，早期工程日志里真实贴进本子的那只“第一号 Bug”其实是？',
+    hint: '这只小虫子是晚上循着机房灯光钻进继电器触点里的。',
     options: ['一只钻进继电器的飞蛾', '一只爬上纸带的甲虫', '一只落在真空管上的蜜蜂'],
     correctIndex: 0,
     correctReply: '对，1947 年马克二号继电器里那只飞蛾，贴得还挺整齐。',
@@ -631,6 +718,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-11',
     category: '生活物理',
     question: '同样两个玻璃杯分别倒热水和冰水，为什么听起来倒水的声音音调不太一样？',
+    hint: '倒水声的音调主要来自水柱激起的微气泡共振，而非杯子本身变厚。',
     options: ['水的黏度与气泡特性随温度变化', '热水里的水分子会自己发光', '玻璃杯在冰水里瞬间变厚'],
     correctIndex: 0,
     correctReply: '没错，下次倒温水的时候可以顺手听一耳朵。',
@@ -641,6 +729,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-12',
     category: '经典逻辑',
     question: '两根材质不均匀的香，每根单独烧完都正好需要 1 小时。怎样准确量出 45 分钟？',
+    hint: '材质不均不能按长度折断，但同一根香两头同时点，烧完一定是半小时。',
     options: ['一根点两头、另一根点一头，前者烧完立刻点后者另一头', '两根都折成四分之三再同时点燃', '先烧完一根再凭感觉烧第二根'],
     correctIndex: 0,
     correctReply: '标准解法，步骤一步都没多余。',
@@ -651,6 +740,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-13',
     category: '字体排印',
     question: '排印里“衬线体（Serif，如宋体/明朝体）”相比无衬线体最直观的特征是什么？',
+    hint: '放大看一笔“横”的起笔和收笔处，宋体比黑体多出什么小细节？',
     options: ['笔画起止端带有细小衬脚与粗细变化', '所有字都必须是斜体', '笔画粗细永远完全一致'],
     correctIndex: 0,
     correctReply: '对，明朝体竖排起来比黑体利落得多。',
@@ -660,6 +750,7 @@ export const DAILY_QUIZZES: DailyQuizItem[] = [
     id: 'quiz-14',
     category: '声学常识',
     question: '书房里听的雨声和微风白噪音之所以不刺耳，主要因为它们接近哪种频谱？',
+    hint: '高频太尖会刺耳，好的环境白噪音需要让低中频更平稳、高频自然变轻。',
     options: ['能量随高频自然衰减的粉红/布朗噪声', '单一尖锐的固定高频纯音', '毫无规律的剧烈脉冲爆音'],
     correctIndex: 0,
     correctReply: '对，把高频滤柔以后，写字时开一点细雨声刚好能压住窗外杂音。',
@@ -720,7 +811,7 @@ export function craftDadNoteReply(noteText: string): StudyDialogue {
   }
 
   return {
-    line: `“${text.length > 26 ? `${text.slice(0, 26)}…` : text}”——盖好今天的日期章，收进 05 NOTES 里了。`,
+    line: `“${text.length > 26 ? `${text.slice(0, 26)}…` : text}”——盖好今天的日期章，收进 04 NOTES 里了。`,
     mood: 'happy',
   };
 }
@@ -1099,9 +1190,27 @@ export const FULL_SYSTEM_PROMPT = `# Role: 零源 (Ling Yuan)
 * 严禁使用长辈或居高临下的说教口吻；严禁在正经代码或严谨文档中间插入颜文字或“喵/呐”等过度二次元语气词。`;
 
 export const INITIAL_DESK_TASKS: DeskTask[] = [
-  { id: 'task-1', text: '把今天要交付的改动拆成 3 个可独立核验的小步骤', done: false, priority: 'focus' },
-  { id: 'task-2', text: '核对画师约稿三视图与 5 组色值是否齐全', done: true, priority: 'normal' },
-  { id: 'task-3', text: '每隔 45 分钟起身喝温水、活动肩膀', done: false, priority: 'normal' },
+  {
+    id: 'task-1',
+    text: '把今天要交付的改动拆成 3 个可独立核验的小步骤',
+    done: false,
+    priority: 'focus',
+    pomodoros: 0,
+  },
+  {
+    id: 'task-2',
+    text: '整理本周读书笔记并核对关键结论',
+    done: false,
+    priority: 'normal',
+    pomodoros: 1,
+  },
+  {
+    id: 'task-3',
+    text: '每两轮专注起身喝温水、活动肩膀',
+    done: false,
+    priority: 'normal',
+    pomodoros: 0,
+  },
 ];
 
 export const ARCHIVE_TEMPLATES: ArchiveTemplate[] = [
