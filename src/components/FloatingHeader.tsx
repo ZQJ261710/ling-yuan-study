@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AMBIENT_SOUND_LABELS,
   TIME_LABELS,
@@ -28,9 +29,10 @@ const TIME_KEYS: TimeOfDay[] = ['day', 'dusk', 'night'];
 const SOUND_KEYS: AmbientSoundKey[] = ['mute', 'rain', 'breeze'];
 
 /**
- * 固定极简悬浮顶栏（无实体背景框；滚动离开首屏顶部后仅叠加极轻顶部同色渐隐层防正文叠字）：
- * 左上：宽字距字标 L I N G  Y U A N + 日常陪伴 | 小小优等生
- * 右上：午后 · 余晖 · 台灯 + Web Audio 白噪音（静音/细雨/微风 + 3 根跳动声纹）+ M E N U
+ * 减法重构后的固定极简悬浮顶栏 — 严格只保留 3 组清晰视觉锚点：
+ * 1. 左：品牌字标 LING YUAN
+ * 2. 中偏左：高辨识度主视图切换 日常陪伴 | 小小优等生
+ * 3. 右：轻量「环境（光影/白噪音）」收纳浮层按钮（附播音时快捷静音声波）+ MENU
  */
 export default function FloatingHeader({
   mode,
@@ -44,6 +46,13 @@ export default function FloatingHeader({
   onScrollTop,
 }: FloatingHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
+  const [envOpen, setEnvOpen] = useState(false);
+  const lastSoundRef = useRef<Exclude<AmbientSoundKey, 'mute'>>('rain');
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  if (ambientSound !== 'mute') {
+    lastSoundRef.current = ambientSound;
+  }
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -52,20 +61,41 @@ export default function FloatingHeader({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const cycleSound = () => {
-    const idx = SOUND_KEYS.indexOf(ambientSound);
-    onChangeSound(SOUND_KEYS[(idx + 1) % SOUND_KEYS.length]);
+  useEffect(() => {
+    if (!envOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setEnvOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEnvOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [envOpen]);
+
+  const toggleQuickMute = () => {
+    if (ambientSound !== 'mute') {
+      onChangeSound('mute');
+    } else {
+      onChangeSound(lastSoundRef.current);
+    }
   };
 
   const invertOverDarkroom = timeOfDay !== 'night' && overDarkSection;
 
   return (
     <header
-      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-4 transition-colors duration-300 sm:px-8 sm:py-5 lg:px-10 ${
+      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-4 transition-colors duration-300 sm:px-8 sm:py-4 lg:px-10 ${
         invertOverDarkroom ? 'header-darkroom-invert' : ''
       }`}
     >
-      {/* 滚动后浮现的极轻同色羽化顶幕，无卡片框线，彻底避免正文从透明顶栏字后穿过 */}
+      {/* 滚动后浮现的极轻同色羽化顶幕，无卡片框线，防止正文与顶栏撞字 */}
       <div
         aria-hidden="true"
         className={`header-scroll-fade pointer-events-none absolute inset-x-0 top-0 -z-10 h-20 transition-opacity duration-500 ${
@@ -73,31 +103,30 @@ export default function FloatingHeader({
         }`}
       />
 
-      <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-2 sm:gap-4">
-        {/* 左上：宽字距字标 + 双模式细下划线切换 */}
-        <div className="pointer-events-auto flex shrink-0 items-center gap-3 sm:gap-6">
+      <div className="mx-auto flex max-w-[1640px] items-center justify-between gap-3">
+        {/* 锚点 1 + 2：品牌字标 + 主视图切换器（日常陪伴 | 小小优等生） */}
+        <div className="pointer-events-auto flex min-w-0 items-center gap-4 sm:gap-7">
           <button
             type="button"
             onClick={onScrollTop}
-            className="whitespace-nowrap font-display text-xs font-medium uppercase tracking-[0.22em] text-ink transition-colors hover:text-cobalt sm:text-sm sm:tracking-[0.34em]"
+            className="shrink-0 whitespace-nowrap font-display text-xs font-medium uppercase tracking-[0.24em] text-ink transition-colors hover:text-cobalt sm:text-sm sm:tracking-[0.34em]"
           >
             LING YUAN
           </button>
 
-          <span aria-hidden="true" className="hidden h-3 w-px bg-hairline-strong md:block" />
+          <span aria-hidden="true" className="hidden h-3.5 w-px bg-hairline-strong sm:block" />
 
-          <div
-            role="group"
-            aria-label="互动模式切换"
-            className="hidden items-center gap-3.5 whitespace-nowrap text-[11px] tracking-[0.16em] md:flex"
+          <nav
+            aria-label="主视图切换"
+            className="hidden items-center gap-4 whitespace-nowrap text-xs tracking-[0.16em] sm:flex"
           >
             <button
               type="button"
               onClick={() => onChangeMode('companion')}
-              aria-pressed={mode === 'companion'}
-              className={`whitespace-nowrap border-b pb-0.5 transition-colors ${
+              aria-current={mode === 'companion' ? 'page' : undefined}
+              className={`whitespace-nowrap border-b pb-0.5 font-mincho transition-colors ${
                 mode === 'companion'
-                  ? 'border-ink text-ink'
+                  ? 'border-ink font-medium text-ink'
                   : 'border-transparent text-ink-muted hover:text-ink'
               }`}
             >
@@ -109,101 +138,144 @@ export default function FloatingHeader({
             <button
               type="button"
               onClick={() => onChangeMode('scholar')}
-              aria-pressed={mode === 'scholar'}
-              className={`whitespace-nowrap border-b pb-0.5 transition-colors ${
+              aria-current={mode === 'scholar' ? 'page' : undefined}
+              className={`whitespace-nowrap border-b pb-0.5 font-mincho transition-colors ${
                 mode === 'scholar'
-                  ? 'border-nebula text-nebula'
+                  ? 'border-cobalt font-medium text-cobalt'
                   : 'border-transparent text-ink-muted hover:text-ink'
               }`}
             >
               小小优等生
             </button>
-          </div>
+          </nav>
         </div>
 
-        {/* 右上：光影切换 + 白噪音 + M E N U */}
-        <div className="pointer-events-auto flex shrink-0 items-center gap-2.5 sm:gap-6 lg:gap-7">
-          {/* 光影：午后 · 余晖 · 台灯 */}
-          <div
-            role="group"
-            aria-label="书房光影"
-            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] tracking-[0.08em] sm:gap-2.5 sm:tracking-[0.16em]"
+        {/* 锚点 3：收纳式「环境」轻量浮层 + MENU */}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-3 sm:gap-5">
+          {/* 快捷声波图标（播放时直接一键静音，静音时可一键恢复上次白噪音） */}
+          <button
+            type="button"
+            onClick={toggleQuickMute}
+            aria-label={
+              ambientSound !== 'mute'
+                ? `快捷静音（当前：${AMBIENT_SOUND_LABELS[ambientSound]}）`
+                : '快捷开启白噪音'
+            }
+            title={
+              ambientSound !== 'mute'
+                ? `点击静音（${AMBIENT_SOUND_LABELS[ambientSound]}）`
+                : '点击开启书房白噪音'
+            }
+            className="inline-flex h-6 w-6 items-center justify-center transition-opacity hover:opacity-100"
           >
-            {TIME_KEYS.map((key, idx) => {
-              const active = timeOfDay === key;
-              return (
-                <span key={key} className="inline-flex items-center gap-1.5 sm:gap-2.5">
-                  {idx > 0 && (
-                    <span aria-hidden="true" className="text-ink-faint">
-                      ·
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => onChangeTime(key, getClickOriginFromEvent(e))}
-                    aria-pressed={active}
-                    className={`whitespace-nowrap border-b pb-0.5 transition-colors ${
-                      active
-                        ? key === 'night'
-                          ? 'border-lampgold text-lampgold'
-                          : 'border-cobalt text-cobalt'
-                        : 'border-transparent text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    {TIME_LABELS[key]}
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-
-          <span aria-hidden="true" className="hidden h-3 w-px bg-hairline-strong md:block" />
-
-          {/* 原生 Web Audio 环境白噪音开关 */}
-          <div className="hidden shrink-0 items-center gap-2.5 whitespace-nowrap md:flex">
             <AudioWaveBars active={ambientSound !== 'mute'} />
-            <div className="hidden items-center gap-1.5 text-[11px] tracking-[0.12em] xl:flex">
-              {SOUND_KEYS.map((key, idx) => {
-                const active = ambientSound === key;
-                return (
-                  <span key={key} className="inline-flex items-center gap-1.5">
-                    {idx > 0 && (
-                      <span aria-hidden="true" className="text-ink-faint">
-                        /
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onChangeSound(key)}
-                      aria-pressed={active}
-                      className={`whitespace-nowrap border-b pb-0.5 transition-colors ${
-                        active
-                          ? 'border-nebula text-ink'
-                          : 'border-transparent text-ink-muted hover:text-ink'
-                      }`}
-                    >
-                      {AMBIENT_SOUND_LABELS[key]}
-                    </button>
-                  </span>
-                );
-              })}
-            </div>
+          </button>
+
+          {/* 「环境」收纳按钮与无圆角极简浮层 */}
+          <div ref={popoverRef} className="relative">
             <button
               type="button"
-              onClick={cycleSound}
-              aria-label={`切换书房环境音，当前：${AMBIENT_SOUND_LABELS[ambientSound]}`}
-              className="whitespace-nowrap border-b border-transparent pb-0.5 text-[11px] tracking-[0.14em] text-ink-muted transition-colors hover:border-ink hover:text-ink xl:hidden"
+              onClick={() => setEnvOpen((v) => !v)}
+              aria-expanded={envOpen}
+              aria-haspopup="dialog"
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b pb-0.5 text-[11px] tracking-[0.14em] transition-colors sm:text-xs ${
+                envOpen
+                  ? 'border-cobalt text-cobalt'
+                  : 'border-transparent text-ink-secondary hover:border-ink hover:text-ink'
+              }`}
             >
-              {AMBIENT_SOUND_LABELS[ambientSound]}
+              <span className="font-mincho">环境</span>
+              <span className="font-mono text-[10px] text-ink-muted">
+                · {TIME_LABELS[timeOfDay]}
+              </span>
             </button>
+
+            <AnimatePresence>
+              {envOpen && (
+                <motion.div
+                  key="env-popover"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 4 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  role="dialog"
+                  aria-label="书房光影与白噪音设置"
+                  className="absolute right-0 top-full mt-3 w-[236px] border border-hairline-strong bg-canvas p-4 text-ink"
+                >
+                  {/* 光影设置（保留精确点击坐标墨水扩散） */}
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-ink-faint">
+                      LIGHTING · 光影
+                    </p>
+                    <div className="mt-2.5 grid grid-cols-3 border border-hairline">
+                      {TIME_KEYS.map((key, idx) => {
+                        const active = timeOfDay === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={(e) => onChangeTime(key, getClickOriginFromEvent(e))}
+                            aria-pressed={active}
+                            className={`py-2 text-center font-mincho text-xs tracking-[0.14em] transition-colors ${
+                              idx > 0 ? 'border-l border-hairline' : ''
+                            } ${
+                              active
+                                ? 'bg-ink text-canvas'
+                                : 'text-ink-secondary hover:bg-surface hover:text-ink'
+                            }`}
+                          >
+                            {TIME_LABELS[key]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 白噪音设置 */}
+                  <div className="mt-4 border-t border-hairline pt-3.5">
+                    <div className="flex items-center justify-between">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-ink-faint">
+                        AMBIENT · 白噪音
+                      </p>
+                      <AudioWaveBars active={ambientSound !== 'mute'} />
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-3 border border-hairline">
+                      {SOUND_KEYS.map((key, idx) => {
+                        const active = ambientSound === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => onChangeSound(key)}
+                            aria-pressed={active}
+                            className={`py-2 text-center font-mincho text-xs tracking-[0.14em] transition-colors ${
+                              idx > 0 ? 'border-l border-hairline' : ''
+                            } ${
+                              active
+                                ? 'bg-ink text-canvas'
+                                : 'text-ink-secondary hover:bg-surface hover:text-ink'
+                            }`}
+                          >
+                            {AMBIENT_SOUND_LABELS[key]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           <span aria-hidden="true" className="h-3 w-px bg-hairline-strong" />
 
-          {/* 宽字距 M E N U 按钮 */}
+          {/* 宽字距 MENU 按钮 */}
           <button
             type="button"
-            onClick={onOpenMenu}
+            onClick={() => {
+              setEnvOpen(false);
+              onOpenMenu();
+            }}
             aria-label="打开全屏目录索引"
             className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-0.5 font-display text-[11px] font-medium uppercase tracking-[0.26em] text-ink transition-colors hover:text-nebula sm:gap-2.5 sm:text-[13px] sm:tracking-[0.34em]"
           >

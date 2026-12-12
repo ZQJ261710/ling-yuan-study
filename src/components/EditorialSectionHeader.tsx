@@ -1,5 +1,5 @@
-import { motion } from 'framer-motion';
 import { CrosshairMark } from './HairlineDecor';
+import { useRevealOnce } from './ScrollReveal';
 
 interface EditorialSectionHeaderProps {
   index: string;
@@ -17,13 +17,19 @@ export default function EditorialSectionHeader({
   zhTitle,
   subtitle,
 }: EditorialSectionHeaderProps) {
+  const { ref, visible } = useRevealOnce<HTMLElement>();
+
   return (
-    <motion.header
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
-      transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+    <header
+      ref={ref}
       className="mb-10 md:mb-14"
+      style={{
+        opacity: visible ? 1 : 0,
+        transform: visible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 14px, 0)',
+        transitionProperty: 'opacity, transform',
+        transitionDuration: '620ms',
+        transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 sm:gap-x-5">
@@ -47,14 +53,17 @@ export default function EditorialSectionHeader({
       </div>
 
       {/* 滚动触发 1px 细线从左向右伸展 */}
-      <motion.div
-        initial={{ scaleX: 0 }}
-        whileInView={{ scaleX: 1 }}
-        viewport={{ once: true, amount: 0.25 }}
-        transition={{ duration: 0.85, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-        style={{ transformOrigin: 'left' }}
+      <div
         className="mt-5 h-px w-full bg-hairline"
+        style={{
+          transformOrigin: 'left',
+          transform: visible ? 'scaleX(1)' : 'scaleX(0)',
+          transitionProperty: 'transform',
+          transitionDuration: '820ms',
+          transitionDelay: '80ms',
+          transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
       />
-    </motion.header>
+    </header>
   );
 }

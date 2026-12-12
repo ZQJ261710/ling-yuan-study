@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+/**
+ * 轻量可靠的滚动显现 Hook（原生 IntersectionObserver + 滚动兜底检测）
+ * 彻底避免 Framer Motion whileInView 在 AnimatePresence 视图切换或长栏目下的偶发失灵卡死在 opacity: 0
+ */
+export function useRevealOnce<T extends HTMLElement = HTMLDivElement>() {
+  const ref = useRef<T>(null);
+  const [visible, setVisible] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  });
+
+  useEffect(() => {
+    if (visible) return;
+    const node = ref.current;
+    if (!node) return;
+
+    const checkRect = () => {
+      const rect = node.getBoundingClientRect();
+      if (rect.height === 0 && rect.width === 0) return false;
+      if (rect.top <= window.innerHeight + 100 && rect.bottom >= -80) {
+        setVisible(true);
+        return true;
+      }
+      return false;
+    };
+
+    if (checkRect()) return;
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            setVisible(true);
+            observer?.disconnect();
+          }
+        },
+        { rootMargin: '100px 0px 100px 0px', threshold: 0.01 }
+      );
+      observer.observe(node);
+    }
+
+    const onScrollOrResize = () => {
+      if (checkRect()) {
+        observer?.disconnect();
+        window.removeEventListener('scroll', onScrollOrResize);
+        window.removeEventListener('resize', onScrollOrResize);
+      }
+    };
+
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+
+    // 视图切换动画（240ms）结束后再复检一次，防止首屏下方临近区块漏检
+    const settleTimer = window.setTimeout(checkRect, 320);
+
+    return () => {
+      window.clearTimeout(settleTimer);
+      observer?.disconnect();
+      window.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
+  }, [visible]);
+
+  return { ref, visible };
+}
+
+interface ScrollRevealProps {
+  children: ReactNode;
+  className?: string;
+  delayMs?: number;
+  offsetY?: number;
+}
+
+export default function ScrollReveal({
+  children,
+  className = '',
+  delayMs = 0,
+  offsetY = 14,
+}: ScrollRevealProps) {
+  const { ref, visible } = useRevealOnce<HTMLDivElement>();
+
+  return (
+    <div
+      ref={ref}
+      className={className}
+      style={{
+        opacity: visible ? 1 : 0,
+        transform: visible ? 'translate3d(0, 0, 0)' : `translate3d(0, ${offsetY}px, 0)`,
+        transitionProperty: 'opacity, transform',
+        transitionDuration: '580ms',
+        transitionDelay: `${delayMs}ms`,
+        transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+    >
+      {children}
+    </div>
+  );
+}

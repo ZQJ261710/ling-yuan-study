@@ -130,7 +130,7 @@ body {
 }
 
 /* ============================================================================
- * 3. 主画片无界融底与统一印刷调色（白天纯 multiply 利落融纸 / 夜晚四边羽化融暗）
+ * 3. 主画片无界融底与统一印刷调色（白天纯 multiply 利落融纸 / 夜晚暖调柔和融边，无脏黑内框）
  * ============================================================================ */
 .plate-blend-day-ivory {
   mix-blend-mode: multiply;
@@ -138,24 +138,24 @@ body {
 }
 
 .plate-blend-night {
-  filter: brightness(0.86) contrast(1.05) saturate(0.92);
+  filter: brightness(0.88) sepia(0.1) contrast(1.03) saturate(0.95);
   -webkit-mask-image:
     linear-gradient(
       to bottom,
       transparent 0%,
-      rgba(0, 0, 0, 0.55) 7%,
-      rgba(0, 0, 0, 1) 16%,
-      rgba(0, 0, 0, 1) 82%,
-      rgba(0, 0, 0, 0.55) 92%,
+      rgba(0, 0, 0, 0.72) 5%,
+      rgba(0, 0, 0, 1) 12%,
+      rgba(0, 0, 0, 1) 86%,
+      rgba(0, 0, 0, 0.72) 94%,
       transparent 100%
     ),
     linear-gradient(
       to right,
       transparent 0%,
-      rgba(0, 0, 0, 0.55) 7%,
-      rgba(0, 0, 0, 1) 16%,
-      rgba(0, 0, 0, 1) 84%,
-      rgba(0, 0, 0, 0.55) 93%,
+      rgba(0, 0, 0, 0.72) 5%,
+      rgba(0, 0, 0, 1) 12%,
+      rgba(0, 0, 0, 1) 88%,
+      rgba(0, 0, 0, 0.72) 95%,
       transparent 100%
     );
   -webkit-mask-composite: source-in;
@@ -163,22 +163,35 @@ body {
     linear-gradient(
       to bottom,
       transparent 0%,
-      rgba(0, 0, 0, 0.55) 7%,
-      rgba(0, 0, 0, 1) 16%,
-      rgba(0, 0, 0, 1) 82%,
-      rgba(0, 0, 0, 0.55) 92%,
+      rgba(0, 0, 0, 0.72) 5%,
+      rgba(0, 0, 0, 1) 12%,
+      rgba(0, 0, 0, 1) 86%,
+      rgba(0, 0, 0, 0.72) 94%,
       transparent 100%
     ),
     linear-gradient(
       to right,
       transparent 0%,
-      rgba(0, 0, 0, 0.55) 7%,
-      rgba(0, 0, 0, 1) 16%,
-      rgba(0, 0, 0, 1) 84%,
-      rgba(0, 0, 0, 0.55) 93%,
+      rgba(0, 0, 0, 0.72) 5%,
+      rgba(0, 0, 0, 1) 12%,
+      rgba(0, 0, 0, 1) 88%,
+      rgba(0, 0, 0, 0.72) 95%,
       transparent 100%
     );
   mask-composite: intersect;
+}
+
+.night-plate-halo {
+  background: radial-gradient(
+    68% 66% at 50% 42%,
+    rgba(248, 224, 168, 0.16) 0%,
+    rgba(210, 186, 146, 0.06) 52%,
+    transparent 82%
+  );
+}
+
+.text-pretty {
+  text-wrap: pretty;
 }
 
 /* 滚动后顶部极轻纸面渐隐遮罩（保持无底框漂浮感同时防正文与顶栏撞字） */
@@ -426,6 +439,7 @@ html.is-ink-transitioning section {
 /* 白天模式下固定顶栏悬浮在深蓝美术馆上方时自动平滑反色 */
 .header-darkroom-invert {
   --bg-canvas: #0b1120;
+  --bg-elevated: #121b30;
   --ink-primary: #faf8f0;
   --ink-secondary: #d5dceb;
   --ink-muted: rgba(250, 248, 240, 0.68);
