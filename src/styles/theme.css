@@ -7,6 +7,7 @@
  * ============================================================================ */
 :root,
 [data-theme='day'] {
+  --header-height: 58px;
   --bg-canvas: #faf8f0;
   --bg-elevated: #f3efe2;
   --ink-primary: #101828;
@@ -325,76 +326,25 @@ html.is-ink-transitioning section {
 }
 
 /* ============================================================================
- * 7. 首屏「木漏れ日」晃动窗影与悬浮微尘（仅 GPU transform / opacity）
+ * 7. 首屏极微悬浮光尘、夜晚台灯柔光晕 & 深钴蓝实体展签带
  * ============================================================================ */
-@keyframes komorebi-window-sway {
-  0% {
-    transform: translate3d(0px, 0px, 0) rotate(0deg);
-  }
-  100% {
-    transform: translate3d(8px, 5px, 0) rotate(0.75deg);
-  }
-}
-
-@keyframes komorebi-leaf-a {
-  0% {
-    transform: translate3d(0px, 0px, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate3d(7px, -4px, 0) rotate(1.4deg);
-  }
-  100% {
-    transform: translate3d(-4px, 6px, 0) rotate(-1.1deg);
-  }
-}
-
-@keyframes komorebi-leaf-b {
-  0% {
-    transform: translate3d(0px, 0px, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate3d(-8px, 5px, 0) rotate(-1.3deg);
-  }
-  100% {
-    transform: translate3d(5px, -3px, 0) rotate(1.1deg);
-  }
-}
-
 @keyframes komorebi-mote-drift {
   0% {
     transform: translate3d(0px, 0px, 0) scale(0.92);
-    opacity: 0.14;
+    opacity: 0.1;
   }
-  38% {
-    transform: translate3d(9px, -14px, 0) scale(1.08);
-    opacity: 0.56;
+  42% {
+    transform: translate3d(7px, -12px, 0) scale(1.06);
+    opacity: 0.44;
   }
-  72% {
-    transform: translate3d(-6px, -24px, 0) scale(0.98);
-    opacity: 0.34;
+  75% {
+    transform: translate3d(-5px, -20px, 0) scale(0.98);
+    opacity: 0.26;
   }
   100% {
-    transform: translate3d(4px, -34px, 0) scale(0.88);
-    opacity: 0.12;
+    transform: translate3d(3px, -28px, 0) scale(0.9);
+    opacity: 0.08;
   }
-}
-
-.komorebi-window-sway {
-  transform-origin: 18% 12%;
-  animation: komorebi-window-sway 18s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-.komorebi-leaf-sway-a {
-  transform-origin: 4% 20%;
-  animation: komorebi-leaf-a 15s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-.komorebi-leaf-sway-b {
-  transform-origin: 84% 4%;
-  animation: komorebi-leaf-b 19s ease-in-out infinite alternate;
-  will-change: transform;
 }
 
 .komorebi-mote {
@@ -407,11 +357,34 @@ html.is-ink-transitioning section {
 
 .hero-lamp-spotlight {
   background: radial-gradient(
-    46% 52% at 62% 22%,
-    rgba(248, 220, 152, 0.14) 0%,
-    rgba(242, 204, 126, 0.055) 42%,
-    transparent 78%
+    48% 58% at 72% 24%,
+    rgba(248, 220, 152, 0.16) 0%,
+    rgba(242, 204, 126, 0.06) 44%,
+    transparent 80%
   );
+}
+
+/* 实体深钴蓝垂直展签带（提取自发夹主色 #1B3578；午夜模式切换为宝石蓝描边细条） */
+.exhibition-ribbon {
+  background-color: #1b3578;
+  color: #faf8f0;
+  border: 1px solid #1b3578;
+  transition:
+    background-color 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme='night'] .exhibition-ribbon {
+  background-color: #162b63;
+  color: rgba(250, 248, 240, 0.9);
+  border-color: rgba(169, 194, 245, 0.45);
+}
+
+.exhibition-ribbon-text {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  letter-spacing: 0.28em;
 }
 
 /* ============================================================================
@@ -471,9 +444,6 @@ html.is-ink-transitioning section {
   }
   .marquee-track,
   .scroll-hairline-anim,
-  .komorebi-window-sway,
-  .komorebi-leaf-sway-a,
-  .komorebi-leaf-sway-b,
   .komorebi-mote {
     animation: none;
   }

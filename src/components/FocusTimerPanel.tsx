@@ -68,11 +68,11 @@ export default function FocusTimerPanel({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 6 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="w-full max-w-[292px]"
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="w-full max-w-[360px]"
       aria-label="小小优等生专注计时器"
     >
       {/* 顶部编目行与今日统计 */}
@@ -84,9 +84,9 @@ export default function FocusTimerPanel({
       </div>
 
       {/* 细体衬线大数字（tabular-nums 防秒数跳动） */}
-      <div className="mt-2 flex items-baseline justify-between gap-3">
+      <div className="mt-1.5 flex items-baseline justify-between gap-3">
         <span
-          className="font-display text-5xl font-light leading-none tracking-[0.04em] text-ink lg:text-[3.5rem]"
+          className="font-display text-4xl font-light leading-none tracking-[0.04em] text-ink lg:text-[3.1rem]"
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >
           {formatClock(secondsLeft)}
@@ -97,7 +97,7 @@ export default function FocusTimerPanel({
       </div>
 
       {/* 1px 极细水平进度墨线 */}
-      <div className="mt-3.5 h-px w-full bg-hairline">
+      <div className="mt-2.5 h-px w-full bg-hairline">
         <div
           className="h-full bg-nebula transition-transform duration-500 ease-out"
           style={{
@@ -107,8 +107,8 @@ export default function FocusTimerPanel({
         />
       </div>
 
-      {/* 极简文字按钮：开始 / 暂停 · 重置 */}
-      <div className="mt-3.5 flex items-center justify-between gap-3 text-xs tracking-[0.16em]">
+      {/* 极简文字按钮：开始 / 暂停 · 重置 & 预设 */}
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs tracking-[0.14em]">
         <div className="flex items-center gap-4">
           <button
             type="button"
@@ -156,7 +156,7 @@ export default function FocusTimerPanel({
       </div>
 
       {/* 单行 1px 下划线专注目标输入框（回车与 03 WORKBENCH 双向同步） */}
-      <form onSubmit={handleGoalSubmit} className="mt-5">
+      <form onSubmit={handleGoalSubmit} className="mt-3.5">
         <input
           type="text"
           value={goalDraft}
@@ -164,49 +164,53 @@ export default function FocusTimerPanel({
           maxLength={60}
           placeholder="这轮准备完成什么？"
           aria-label="设置本轮专注目标"
-          className="w-full border-b border-hairline-strong bg-transparent pb-1.5 text-xs text-ink placeholder:text-ink-faint focus:border-cobalt focus:outline-none"
+          className="w-full border-b border-hairline-strong bg-transparent pb-1 text-xs text-ink placeholder:text-ink-faint focus:border-cobalt focus:outline-none"
         />
       </form>
 
-      {/* 当前目标同步状态（可直接在首屏勾选完成，与工作台实时互通） */}
-      {activeGoalTask && (
-        <div className="mt-2.5 flex items-start gap-2 text-[11px] leading-5 text-ink-secondary">
+      {/* 当前目标同步状态 + 极轻「计时联动细雨声」开关 */}
+      <div className="mt-2 flex flex-col gap-2">
+        {activeGoalTask && (
+          <div className="flex items-start gap-2 text-[11px] leading-5 text-ink-secondary">
+            <button
+              type="button"
+              onClick={onToggleActiveGoalDone}
+              aria-label={activeGoalTask.done ? '取消完成本轮目标' : '勾选完成本轮目标'}
+              className={`mt-0.5 flex h-3 w-3 shrink-0 items-center justify-center border transition-colors ${
+                activeGoalTask.done
+                  ? 'border-cobalt bg-cobalt text-canvas'
+                  : 'border-hairline-strong hover:border-ink'
+              }`}
+            >
+              {activeGoalTask.done && <CheckHairline className="h-2.5 w-2.5" />}
+            </button>
+            <span
+              className={`line-clamp-1 ${activeGoalTask.done ? 'text-ink-faint line-through' : ''}`}
+              title={activeGoalTask.text}
+            >
+              本轮：{activeGoalTask.text}
+            </span>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between border-t border-hairline pt-2 text-[11px]">
           <button
             type="button"
-            onClick={onToggleActiveGoalDone}
-            aria-label={activeGoalTask.done ? '取消完成本轮目标' : '勾选完成本轮目标'}
-            className={`mt-0.5 flex h-3 w-3 shrink-0 items-center justify-center border transition-colors ${
-              activeGoalTask.done
-                ? 'border-cobalt bg-cobalt text-canvas'
-                : 'border-hairline-strong hover:border-ink'
-            }`}
+            onClick={onToggleRainLink}
+            aria-pressed={rainLinked}
+            className="inline-flex items-center gap-2 text-ink-muted transition-colors hover:text-ink"
           >
-            {activeGoalTask.done && <CheckHairline className="h-2.5 w-2.5" />}
+            <span
+              className={`inline-flex h-2.5 w-2.5 items-center justify-center border ${
+                rainLinked ? 'border-nebula bg-nebula' : 'border-hairline-strong'
+              }`}
+            />
+            <span className="tracking-[0.12em]">计时联动细雨声</span>
           </button>
-          <span className={activeGoalTask.done ? 'text-ink-faint line-through' : ''}>
-            本轮：{activeGoalTask.text}
+          <span className="font-mono text-[10px] text-ink-faint">
+            {rainLinked ? 'ON' : 'OFF'}
           </span>
         </div>
-      )}
-
-      {/* 极轻「计时联动细雨声」开关 */}
-      <div className="mt-3.5 flex items-center justify-between border-t border-hairline pt-2.5 text-[11px]">
-        <button
-          type="button"
-          onClick={onToggleRainLink}
-          aria-pressed={rainLinked}
-          className="inline-flex items-center gap-2 text-ink-muted transition-colors hover:text-ink"
-        >
-          <span
-            className={`inline-flex h-2.5 w-2.5 items-center justify-center border ${
-              rainLinked ? 'border-nebula bg-nebula' : 'border-hairline-strong'
-            }`}
-          />
-          <span className="tracking-[0.12em]">计时联动细雨声</span>
-        </button>
-        <span className="font-mono text-[10px] text-ink-faint">
-          {rainLinked ? 'ON' : 'OFF'}
-        </span>
       </div>
     </motion.div>
   );
