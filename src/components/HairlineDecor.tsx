@@ -179,3 +179,29 @@ export function GearHairline({ className = 'h-3.5 w-3.5' }: { className?: string
     </svg>
   );
 }
+
+/**
+ * 印刷样张四角裁切十字微标（Crop Marks），营造日系精装画集装裱精密度
+ */
+export function CropCornerMarks() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute -inset-2.5 z-10 text-ink/35">
+      {/* 左上 */}
+      <svg viewBox="0 0 12 12" className="absolute left-0 top-0 h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="0.9">
+        <path d="M0 4.5H4.5V0" />
+      </svg>
+      {/* 右上 */}
+      <svg viewBox="0 0 12 12" className="absolute right-0 top-0 h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="0.9">
+        <path d="M12 4.5H7.5V0" />
+      </svg>
+      {/* 左下 */}
+      <svg viewBox="0 0 12 12" className="absolute bottom-0 left-0 h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="0.9">
+        <path d="M0 7.5H4.5V12" />
+      </svg>
+      {/* 右下 */}
+      <svg viewBox="0 0 12 12" className="absolute bottom-0 right-0 h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="0.9">
+        <path d="M12 7.5H7.5V12" />
+      </svg>
+    </div>
+  );
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   HOME_PLATES,
   POMODORO_SCHEMES,
@@ -12,7 +12,8 @@ import {
   type StudyMode,
   type TimeOfDay,
 } from '../data/lingyuanData';
-import { CheckHairline, GearHairline } from './HairlineDecor';
+import { useSpatialParallax } from '../hooks/useSpatialParallax';
+import { CheckHairline, CropCornerMarks, GearHairline } from './HairlineDecor';
 import HeroKomorebiLayer from './HeroKomorebiLayer';
 
 export function formatPomodoroClock(totalSeconds: number): string {
@@ -60,14 +61,12 @@ interface FocusStageHeroProps extends PomodoroControllerProps {
   onScrollToWorkbench: () => void;
 }
 
+const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
 /**
- * 视图 B「小小优等生」· 00 FOCUS STAGE（博朗精密仪表 × 日系平面海报）
- * - 左栏（48%）：垂直居中紧密编组的 1 → 2 → 3 单向伴学控制台
- *   STEP 01 本轮专注目标（44px 锐利细框输入/选清单槽 + 当日账本入口）
- *   STEP 02 超巨型海报级倒计时 + 明确无歧义状态标 + 4 颗深钴蓝进度点 + 博朗刻度轨道 + 分段档位
- *   STEP 03 唯一深钴蓝实体主按钮（48px，夜色自动高对比反色）+ 沉浸全屏 + 跳过/重置 + 设置浮层渐进式披露
- *   STEP 04 零源清晰正文字号伴学引用槽
- * - 右栏（52%）：锁定 plate-study.png 大尺幅写字立绘 + 深钴蓝 FOCUS STUDIO · LING YUAN 实体展签带
+ * 视图 B「小小优等生」· 00 FOCUS STAGE（博朗精密仪表 × 博物馆级纸面装裱）
+ * - 左栏（48%）：三层纸面阶梯 + 1→2→3 单向控制台 + 丝滑滑动档位 + 墨色扫光主按钮 + 设置渐进式披露
+ * - 右栏（52%）：博物馆无酸卡纸装裱 plate-study.png + 裁切十字微标 + 错位深钴蓝展签 + 3 层 rAF 视差
  */
 export default function FocusStageHero({
   timeOfDay,
@@ -111,15 +110,10 @@ export default function FocusStageHero({
   const pickerRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
   const goalInputRef = useRef<HTMLInputElement>(null);
+  const reducedMotion = useReducedMotion();
 
-  const rawX = useMotionValue(0);
-  const rawY = useMotionValue(0);
-  const smoothX = useSpring(rawX, { stiffness: 90, damping: 24, mass: 0.8 });
-  const smoothY = useSpring(rawY, { stiffness: 90, damping: 24, mass: 0.8 });
-  const plateX = useTransform(smoothX, [-1, 1], [-3, 3]);
-  const plateY = useTransform(smoothY, [-1, 1], [-2.5, 2.5]);
-  const frameX = useTransform(smoothX, [-1, 1], [4, -4]);
-  const frameY = useTransform(smoothY, [-1, 1], [3, -3]);
+  const { stageRef, matRef, artworkRef, ribbonRef, onMouseMove, onMouseLeave } =
+    useSpatialParallax<HTMLElement>();
 
   // 点击外部或按 Esc 关闭清单下拉与设置浮层
   useEffect(() => {
@@ -160,7 +154,6 @@ export default function FocusStageHero({
     phase === 'longBreak' ? 4 : Math.min(4, Math.max(0, cycleCompleted % 4));
   const currentRoundIndex = Math.min(4, filledDotCount + 1);
 
-  // 严格清晰无歧义的状态文案（彻底杜绝「专注中 · 待命」等矛盾词）
   const statusLabel =
     phase === 'shortBreak'
       ? '短休中'
@@ -199,21 +192,15 @@ export default function FocusStageHero({
   };
 
   const displayedGoalValue = isEditingGoal ? taskDraft : (activeTask?.text ?? '');
-  const isGoalDirty = isEditingGoal && taskDraft.trim().length > 0 && taskDraft.trim() !== activeTask?.text;
+  const isGoalDirty =
+    isEditingGoal && taskDraft.trim().length > 0 && taskDraft.trim() !== activeTask?.text;
 
   return (
     <section
       id="section-focus-stage"
-      onMouseMove={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        rawX.set(((e.clientX - rect.left) / rect.width - 0.5) * 2);
-        rawY.set(((e.clientY - rect.top) / rect.height - 0.5) * 2);
-      }}
-      onMouseLeave={() => {
-        rawX.set(0);
-        rawY.set(0);
-      }}
+      ref={stageRef}
+      onMouseMove={onMouseMove}
+      onMouseLeave={onMouseLeave}
       className="relative grid min-h-[100dvh] w-full grid-cols-[minmax(0,1fr)] grid-rows-[var(--header-height)_minmax(0,1fr)_36px] overflow-hidden md:h-[100dvh] md:min-h-[700px]"
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
@@ -225,20 +212,23 @@ export default function FocusStageHero({
       {/* Row 1：悬浮顶栏占位 */}
       <div aria-hidden="true" className="w-full" />
 
-      {/* Row 2：左 48% 博朗精密伴学控制台 / 右 52% 大幅安静写字舞台 */}
+      {/* Row 2：左 48% 博朗精密控制台 / 右 52% 博物馆装裱安静写字舞台 */}
       <div className="relative z-20 mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[1580px] px-5 py-5 sm:px-8 md:px-10 md:py-5 lg:px-14 lg:py-6 xl:pr-40 2xl:pr-32">
         <div className="grid h-full min-h-0 w-full min-w-0 grid-cols-1 gap-7 md:grid-cols-[minmax(0,48%)_minmax(0,52%)] md:gap-8 lg:gap-12">
-          {/* 左 48%：垂直居中紧密编组的 1 → 2 → 3 单向控制台（消除割裂死白） */}
+          {/* 左 48%：垂直居中紧密编组的 1→2→3 精密伴学控制台（按 80ms 错峰浮现） */}
           <div
             data-hero-panel="left"
             className={`order-2 flex min-h-0 flex-col justify-center gap-6 transition-opacity duration-500 md:order-1 md:border-r md:border-hairline md:pr-8 lg:gap-7 lg:pr-11 ${
               pureMode ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
           >
-            {/* STEP 01 · 顶部明确本轮专注目标（44px 锐利细框输入/选择槽） */}
-            <div
+            {/* STEP 01 · 顶部凹陷纸槽输入/选择区（44px 高 + 底部 2px 深钴蓝聚焦滑线） */}
+            <motion.div
               ref={pickerRef}
               data-hero-block="focus-goal"
+              initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.6, delay: 0.04, ease: EASE_OUT_EXPO }}
               className={`relative z-30 transition-opacity duration-300 ${
                 running && !pickerOpen
                   ? 'opacity-[0.65] hover:opacity-100 focus-within:opacity-100'
@@ -246,13 +236,13 @@ export default function FocusStageHero({
               }`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-mono text-[12px] font-medium tracking-[0.16em] text-ink-secondary">
+                <span className="font-mono text-[12px] font-medium uppercase tracking-[0.14em] text-ink-secondary">
                   01 · 本轮专注目标
                 </span>
                 <button
                   type="button"
                   onClick={onScrollToWorkbench}
-                  className="whitespace-nowrap font-mono text-[12px] font-medium tracking-[0.12em] text-cobalt transition-colors hover:text-ink"
+                  className="ink-link-underline whitespace-nowrap font-mono text-[12px] font-medium uppercase tracking-[0.12em] text-cobalt transition-colors hover:text-ink"
                 >
                   今日 {String(stats.sessions).padStart(2, '0')} 轮 ·{' '}
                   {String(stats.totalMinutes).padStart(2, '0')} MIN →
@@ -261,7 +251,7 @@ export default function FocusStageHero({
 
               <form
                 onSubmit={handleTaskSubmit}
-                className="mt-2.5 flex h-[44px] w-full items-stretch border border-hairline-strong bg-canvas transition-colors hover:border-cobalt focus-within:border-cobalt"
+                className="input-focus-rail mt-2.5 flex h-[44px] w-full items-stretch border border-hairline-strong bg-paper-inset transition-colors hover:border-cobalt focus-within:border-cobalt focus-within:bg-paper-card"
               >
                 {activeTask && !isEditingGoal && (
                   <button
@@ -274,7 +264,7 @@ export default function FocusStageHero({
                       className={`flex h-3.5 w-3.5 items-center justify-center border transition-colors ${
                         activeTask.done
                           ? 'border-cobalt bg-cobalt text-canvas'
-                          : 'border-hairline-strong hover:border-cobalt'
+                          : 'border-hairline-strong bg-paper-card hover:border-cobalt'
                       }`}
                     >
                       {activeTask.done && <CheckHairline className="h-2.5 w-2.5" />}
@@ -308,7 +298,7 @@ export default function FocusStageHero({
                   maxLength={60}
                   placeholder="输入本轮专注目标，回车锁定……"
                   aria-label="输入本轮专注任务"
-                  className={`min-w-0 flex-1 bg-transparent px-3 font-mincho text-[14px] text-ink placeholder:text-ink-muted focus:outline-none ${
+                  className={`min-w-0 flex-1 bg-transparent px-3 font-mincho text-[14px] font-medium text-ink placeholder:text-ink-muted focus:outline-none ${
                     !isEditingGoal && activeTask?.done ? 'text-ink-muted line-through' : ''
                   }`}
                 />
@@ -316,7 +306,7 @@ export default function FocusStageHero({
                 {isGoalDirty ? (
                   <button
                     type="submit"
-                    className="shrink-0 whitespace-nowrap border-l border-hairline-strong bg-surface px-3.5 font-mincho text-[13px] font-medium text-cobalt transition-colors hover:bg-cobalt hover:text-canvas"
+                    className="shrink-0 whitespace-nowrap border-l border-hairline-strong bg-paper-card px-3.5 font-mincho text-[13px] font-medium text-cobalt transition-colors hover:bg-cobalt hover:text-canvas"
                   >
                     锁定 ↵
                   </button>
@@ -341,24 +331,24 @@ export default function FocusStageHero({
                   className={`shrink-0 whitespace-nowrap border-l border-hairline-strong px-3.5 font-mincho text-[13px] transition-colors ${
                     pickerOpen
                       ? 'bg-ink text-canvas'
-                      : 'text-ink-secondary hover:bg-surface hover:text-ink'
+                      : 'bg-paper-card text-ink-secondary hover:bg-paper-inset hover:text-ink'
                   }`}
                 >
                   从清单选 ▾
                 </button>
               </form>
 
-              {/* 锐利无圆角待办选择下拉 */}
+              {/* 凸起纸卡待办选择下拉 */}
               <AnimatePresence>
                 {pickerOpen && (
                   <motion.div
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 2 }}
-                    transition={{ duration: 0.16 }}
+                    transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
                     role="listbox"
                     aria-label="从工作台清单选择本轮目标"
-                    className="absolute left-0 right-0 top-full z-40 mt-1.5 border border-hairline-strong bg-canvas"
+                    className="absolute left-0 right-0 top-full z-40 mt-1.5 border border-ink/40 bg-paper-card"
                   >
                     {uncompletedTasks.length === 0 ? (
                       <div className="px-3.5 py-3 text-[13px] text-ink-muted">
@@ -380,8 +370,8 @@ export default function FocusStageHero({
                                 setTaskDraft('');
                                 setPickerOpen(false);
                               }}
-                              className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-[13px] transition-colors hover:bg-surface ${
-                                isCurrent ? 'bg-surface font-medium text-cobalt' : 'text-ink'
+                              className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-[13px] transition-colors hover:bg-paper-inset ${
+                                isCurrent ? 'bg-paper-inset font-medium text-cobalt' : 'text-ink'
                               }`}
                             >
                               <span className="min-w-0 flex-1 truncate">{t.text}</span>
@@ -401,7 +391,7 @@ export default function FocusStageHero({
                         setTaskDraft('');
                         window.requestAnimationFrame(() => goalInputRef.current?.focus());
                       }}
-                      className="flex w-full items-center justify-between border-t border-hairline-strong bg-surface/70 px-3.5 py-2 text-left font-mincho text-[13px] text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
+                      className="flex w-full items-center justify-between border-t border-hairline-strong bg-paper-inset/70 px-3.5 py-2 text-left font-mincho text-[13px] text-ink-secondary transition-colors hover:bg-paper-inset hover:text-ink"
                     >
                       <span>+ 输入新的本轮目标</span>
                       <span className="font-mono text-[11.5px] text-ink-muted">ENTER</span>
@@ -409,11 +399,16 @@ export default function FocusStageHero({
                   </motion.div>
                 )}
               </AnimatePresence>
-            </div>
+            </motion.div>
 
-            {/* STEP 02 · 巨型海报级计时主视觉 + 清晰状态 + 精密刻度轨 + 分段档位 */}
-            <div data-hero-block="focus-timer" className="py-1">
-              {/* 状态标 + 4 颗深钴蓝几何进度点 + 分段式档位切换 */}
+            {/* STEP 02 · 雕塑感巨型倒计时 + 无歧义状态 + 滑动指示分段档位 + 博朗刻度轨 */}
+            <motion.div
+              data-hero-block="focus-timer"
+              initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.68, delay: 0.12, ease: EASE_OUT_EXPO }}
+              className="py-1"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div
@@ -445,7 +440,7 @@ export default function FocusStageHero({
                   </div>
 
                   <span
-                    className="font-mincho text-[13px] font-medium tracking-[0.12em]"
+                    className="font-mincho text-[13.5px] font-medium tracking-[0.12em]"
                     style={{
                       color:
                         phase === 'focus'
@@ -461,11 +456,11 @@ export default function FocusStageHero({
                   </span>
                 </div>
 
-                {/* 清晰分段式档位切换（25 / 5 标准 | 50 / 10 深度） */}
+                {/* 带滑动阻尼指示块的分段档位切换 */}
                 <div
                   role="group"
                   aria-label="番茄钟档位"
-                  className={`inline-flex border border-hairline-strong bg-canvas transition-opacity duration-300 ${
+                  className={`relative inline-flex border border-hairline-strong bg-paper-inset transition-opacity duration-300 ${
                     running ? 'opacity-[0.65] hover:opacity-100' : 'opacity-100'
                   }`}
                 >
@@ -477,14 +472,19 @@ export default function FocusStageHero({
                         type="button"
                         onClick={() => onSelectScheme(key)}
                         aria-pressed={active}
-                        className={`whitespace-nowrap px-3 py-1.5 font-mono text-[12px] tracking-[0.06em] transition-colors ${
+                        className={`relative z-10 whitespace-nowrap px-3.5 py-1.5 font-mono text-[12px] tracking-[0.06em] transition-colors ${
                           idx > 0 ? 'border-l border-hairline-strong' : ''
                         } ${
-                          active
-                            ? 'bg-ink font-medium text-canvas'
-                            : 'text-ink-secondary hover:bg-surface hover:text-ink'
+                          active ? 'font-medium text-canvas' : 'text-ink-secondary hover:text-ink'
                         }`}
                       >
+                        {active && (
+                          <motion.span
+                            layoutId="pomodoro-scheme-pill"
+                            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                            className="absolute inset-0 -z-10 bg-ink"
+                          />
+                        )}
                         {POMODORO_SCHEMES[key].label}
                       </button>
                     );
@@ -492,20 +492,21 @@ export default function FocusStageHero({
                 </div>
               </div>
 
-              {/* 超巨型海报级倒计时（clamp(5.2rem, 8.8vw, 9rem) 适配视口防溢出） */}
+              {/* 超巨型杂志封面级 Cormorant Garamond 倒计时（-0.03em 负字距） */}
               <div
-                className="mt-3 select-none font-display font-light leading-[0.94] tracking-[0.02em] text-ink"
+                className="mt-3 select-none font-display font-normal leading-[0.94] text-ink"
                 style={{
                   fontSize: 'clamp(4.6rem, min(8.8vw, 15vh), 9rem)',
+                  letterSpacing: '-0.03em',
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
                 {formatPomodoroClock(secondsLeft)}
               </div>
 
-              {/* 博朗精密标尺进度轨道（高对比轨道 + 10% 细刻度标尺） */}
+              {/* 博朗精密刻度进度轨 */}
               <div className="mt-4">
-                <div className="relative h-[4px] w-full bg-hairline">
+                <div className="relative h-[4px] w-full bg-paper-inset">
                   <div
                     className="h-full transition-transform duration-500 ease-out"
                     style={{
@@ -525,39 +526,40 @@ export default function FocusStageHero({
                   className="braun-ruler-ticks mt-1 h-[5px] w-full opacity-55"
                 />
               </div>
-            </div>
+            </motion.div>
 
-            {/* STEP 03 · 唯一高可示性深钴蓝主按钮 + 次级降权按钮 + 渐进式披露设置浮层 */}
-            <div
+            {/* STEP 03 · 唯一高可示性墨色扫光主按钮 + 次级按钮 + 设置浮层渐进式披露 */}
+            <motion.div
               data-hero-block="focus-actions"
+              initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.62, delay: 0.2, ease: EASE_OUT_EXPO }}
               className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3"
             >
               <div className="flex flex-wrap items-center gap-3">
-                {/* 唯一强主按钮（菲茨定律 48px 高，呼应右侧深钴蓝展签，夜间高对比反色） */}
                 <button
                   type="button"
                   onClick={onToggleRun}
-                  className={`inline-flex h-[48px] items-center justify-center whitespace-nowrap px-7 font-mincho text-[14px] font-medium tracking-[0.14em] transition-colors ${
+                  className={`inline-flex h-[48px] items-center justify-center whitespace-nowrap px-7 font-mincho text-[14px] font-medium tracking-[0.14em] ${
                     running
-                      ? 'border-[1.5px] border-ink bg-transparent text-ink hover:bg-surface'
+                      ? 'btn-secondary-press border-[1.5px] border-ink bg-paper-card text-ink hover:bg-paper-inset'
                       : 'btn-primary-cobalt'
                   }`}
                 >
                   {primaryButtonLabel}
                 </button>
 
-                {/* 次级描边按钮：沉浸全屏 */}
                 <button
                   type="button"
                   onClick={onEnterImmersive}
                   title="进入沉浸伴学全屏视图（快捷键 F）"
-                  className="inline-flex h-[48px] items-center justify-center whitespace-nowrap border border-hairline-strong bg-transparent px-5 font-mincho text-[13.5px] tracking-[0.12em] text-ink transition-colors hover:border-ink hover:bg-surface"
+                  className="btn-secondary-press inline-flex h-[48px] items-center justify-center whitespace-nowrap border border-hairline-strong bg-paper-card px-5 font-mincho text-[13.5px] font-medium tracking-[0.12em] text-ink hover:border-ink hover:bg-paper-inset"
                 >
                   沉浸全屏 ↗
                 </button>
               </div>
 
-              {/* 低权重辅助控制 + 渐进式披露「设置」浮层 */}
+              {/* 低权重控制 + 渐进式披露「设置」浮层（左→右 1px 墨线下划线） */}
               <div
                 className={`relative z-30 flex items-center gap-4 text-[13px] transition-opacity duration-300 ${
                   running && !settingsOpen
@@ -568,31 +570,28 @@ export default function FocusStageHero({
                 <button
                   type="button"
                   onClick={onSkipPhase}
-                  className="whitespace-nowrap border-b border-transparent pb-0.5 font-mincho text-ink-secondary transition-colors hover:border-ink hover:text-ink"
+                  className="ink-link-underline whitespace-nowrap pb-0.5 font-mincho text-ink-secondary transition-colors hover:text-ink"
                 >
                   跳过
                 </button>
                 <button
                   type="button"
                   onClick={onResetPhase}
-                  className="whitespace-nowrap border-b border-transparent pb-0.5 font-mincho text-ink-secondary transition-colors hover:border-ink hover:text-ink"
+                  className="ink-link-underline whitespace-nowrap pb-0.5 font-mincho text-ink-secondary transition-colors hover:text-ink"
                 >
                   重置
                 </button>
 
                 <span aria-hidden="true" className="h-3.5 w-px bg-hairline-strong" />
 
-                {/* 渐进式披露：设置浮层（收纳自动连贯 / 专注联动白噪音 / 到点通知） */}
                 <div ref={settingsRef} className="relative">
                   <button
                     type="button"
                     onClick={() => setSettingsOpen((v) => !v)}
                     aria-expanded={settingsOpen}
                     aria-haspopup="dialog"
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b pb-0.5 font-mincho text-[13px] transition-colors ${
-                      settingsOpen
-                        ? 'border-cobalt text-cobalt'
-                        : 'border-transparent text-ink-secondary hover:border-ink hover:text-ink'
+                    className={`ink-link-underline inline-flex items-center gap-1.5 whitespace-nowrap pb-0.5 font-mincho text-[13px] transition-colors ${
+                      settingsOpen ? 'text-cobalt' : 'text-ink-secondary hover:text-ink'
                     }`}
                   >
                     <GearHairline className="h-3.5 w-3.5" />
@@ -612,20 +611,21 @@ export default function FocusStageHero({
                         initial={{ opacity: 0, y: 6 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 4 }}
-                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
                         role="dialog"
                         aria-label="番茄钟专注设置"
-                        className="absolute bottom-full right-0 z-50 mb-2.5 w-[276px] border border-ink bg-canvas p-4 text-ink"
+                        className="absolute bottom-full right-0 z-50 mb-2.5 w-[276px] border border-ink bg-paper-card p-4 text-ink"
                       >
-                        <p className="border-b border-hairline pb-2 font-mono text-[11.5px] uppercase tracking-[0.18em] text-ink-muted">
+                        <p className="border-b border-hairline pb-2 font-mono text-[11.5px] uppercase tracking-[0.16em] text-ink-muted">
                           TIMER SETTINGS · 专注偏好
                         </p>
 
                         <div className="divide-y divide-hairline">
-                          {/* 自动连贯 */}
                           <div className="flex items-center justify-between gap-3 py-3">
                             <div>
-                              <p className="font-mincho text-[13px] text-ink">自动连贯</p>
+                              <p className="font-mincho text-[13px] font-medium text-ink">
+                                自动连贯
+                              </p>
                               <p className="mt-0.5 text-[11.5px] text-ink-muted">
                                 结束后自动进入下一段
                               </p>
@@ -637,18 +637,19 @@ export default function FocusStageHero({
                               className={`h-7 min-w-[54px] border px-2.5 font-mono text-[12px] transition-colors ${
                                 autoContinue
                                   ? 'btn-primary-cobalt'
-                                  : 'border-hairline-strong text-ink-secondary hover:border-ink hover:text-ink'
+                                  : 'border-hairline-strong bg-paper-inset text-ink-secondary hover:border-ink hover:text-ink'
                               }`}
                             >
                               {autoContinue ? '开启' : '关闭'}
                             </button>
                           </div>
 
-                          {/* 专注联动白噪音 */}
                           <div className="py-3">
                             <div className="flex items-center justify-between gap-3">
                               <div>
-                                <p className="font-mincho text-[13px] text-ink">专注联动白噪音</p>
+                                <p className="font-mincho text-[13px] font-medium text-ink">
+                                  专注联动白噪音
+                                </p>
                                 <p className="mt-0.5 text-[11.5px] text-ink-muted">
                                   专注淡入、休息自动静音
                                 </p>
@@ -660,7 +661,7 @@ export default function FocusStageHero({
                                 className={`h-7 min-w-[54px] border px-2.5 font-mono text-[12px] transition-colors ${
                                   audioLinked
                                     ? 'btn-primary-cobalt'
-                                    : 'border-hairline-strong text-ink-secondary hover:border-ink hover:text-ink'
+                                    : 'border-hairline-strong bg-paper-inset text-ink-secondary hover:border-ink hover:text-ink'
                                 }`}
                               >
                                 {audioLinked ? '开启' : '关闭'}
@@ -668,7 +669,7 @@ export default function FocusStageHero({
                             </div>
 
                             {audioLinked && (
-                              <div className="mt-2.5 grid grid-cols-2 border border-hairline-strong">
+                              <div className="mt-2.5 grid grid-cols-2 border border-hairline-strong bg-paper-inset">
                                 {(['rain', 'breeze'] as const).map((soundKey, sIdx) => {
                                   const active = linkedSoundType === soundKey;
                                   return (
@@ -684,7 +685,7 @@ export default function FocusStageHero({
                                       } ${
                                         active
                                           ? 'bg-ink font-medium text-canvas'
-                                          : 'text-ink-secondary hover:bg-surface'
+                                          : 'text-ink-secondary hover:text-ink'
                                       }`}
                                     >
                                       {soundKey === 'rain' ? '细雨声' : '微风声'}
@@ -695,11 +696,12 @@ export default function FocusStageHero({
                             )}
                           </div>
 
-                          {/* 到点通知 */}
                           {notifySupported && (
                             <div className="flex items-center justify-between gap-3 pt-3">
                               <div>
-                                <p className="font-mincho text-[13px] text-ink">到点桌面通知</p>
+                                <p className="font-mincho text-[13px] font-medium text-ink">
+                                  到点桌面通知
+                                </p>
                                 <p className="mt-0.5 text-[11.5px] text-ink-muted">
                                   切屏后台时弹窗提醒
                                 </p>
@@ -711,7 +713,7 @@ export default function FocusStageHero({
                                 className={`h-7 min-w-[54px] border px-2.5 font-mono text-[12px] transition-colors ${
                                   notifyEnabled
                                     ? 'btn-primary-cobalt'
-                                    : 'border-hairline-strong text-ink-secondary hover:border-ink hover:text-ink'
+                                    : 'border-hairline-strong bg-paper-inset text-ink-secondary hover:border-ink hover:text-ink'
                                 }`}
                               >
                                 {notifyEnabled ? '开启' : '关闭'}
@@ -724,12 +726,15 @@ export default function FocusStageHero({
                   </AnimatePresence>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
-            {/* STEP 04 · 零源伴学提示引用槽（13.5px~14px 清晰正文字号） */}
-            <div
+            {/* STEP 04 · 零源伴学提示引用槽 */}
+            <motion.div
               data-hero-block="focus-quote"
-              className="border-l-2 pl-4 py-1"
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.6, delay: 0.28, ease: EASE_OUT_EXPO }}
+              className="border-l-2 py-1 pl-4"
               style={{ borderColor: isNight ? '#8CB2F5' : '#1B3578' }}
             >
               <AnimatePresence mode="wait">
@@ -744,72 +749,88 @@ export default function FocusStageHero({
                   “{whisper}”
                 </motion.p>
               </AnimatePresence>
-            </div>
+            </motion.div>
           </div>
 
-          {/* 右 52%：锁定 plate-study.png 大尺幅安静写字舞台 + 深钴蓝 FOCUS STUDIO 展签带 */}
+          {/* 右 52%：博物馆级无酸卡纸装裱 plate-study.png + 裁切十字 + 错位深钴蓝展签 + 3 层 rAF 视差 */}
           <div className="order-1 flex min-h-0 flex-col items-center justify-center md:order-2 md:items-end">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-              className="relative flex max-h-full max-w-full flex-col items-center md:h-[90%] md:items-end"
-            >
+            <div className="relative flex max-h-full max-w-full flex-col items-center md:h-[90%] md:items-end">
               <div className="relative flex min-h-0 flex-1 items-stretch justify-center">
+                {/* Layer 1：无酸卡纸装裱盒 */}
                 <div
+                  ref={matRef}
                   data-hero-block="plate"
-                  className="relative aspect-[4/5] w-[min(74vw,296px)] sm:w-[min(56vw,380px)] md:h-full md:w-auto md:max-w-[calc(46vw-56px)]"
+                  className="museum-mat-card relative aspect-[4/5] w-[min(74vw,296px)] p-2.5 sm:w-[min(56vw,380px)] sm:p-3.5 md:h-full md:w-auto md:max-w-[calc(46vw-60px)] md:p-4"
+                  style={{ willChange: 'transform' }}
                 >
-                  {!isNight ? (
-                    <motion.div
-                      aria-hidden="true"
-                      style={{ x: frameX, y: frameY }}
-                      className="pointer-events-none absolute -bottom-2.5 -left-2.5 right-2.5 top-2.5 border border-cobalt/35"
-                    />
-                  ) : (
+                  <CropCornerMarks />
+
+                  {isNight && (
                     <div
                       aria-hidden="true"
-                      className="night-plate-halo pointer-events-none absolute -inset-6"
+                      className="night-plate-halo pointer-events-none absolute inset-1"
                     />
                   )}
 
+                  {/* 0.85s 掀纸揭幕遮罩 */}
                   <motion.div
-                    style={{ x: plateX, y: plateY }}
-                    className="relative h-full w-full overflow-visible"
+                    initial={
+                      reducedMotion
+                        ? false
+                        : { clipPath: 'inset(0% 0% 100% 0%)', scale: 1.04 }
+                    }
+                    animate={{ clipPath: 'inset(0% 0% 0% 0%)', scale: 1 }}
+                    transition={{
+                      duration: reducedMotion ? 0 : 0.85,
+                      ease: EASE_OUT_EXPO,
+                    }}
+                    className="relative h-full w-full overflow-hidden"
                   >
-                    <img
-                      src={plate.src}
-                      alt={plate.alt}
-                      className={`h-full w-full select-none object-contain ${
-                        isNight ? 'plate-blend-night' : 'plate-blend-day-ivory'
-                      }`}
-                      draggable={false}
-                    />
+                    {/* Layer 2：画片本体独立视差平面 */}
+                    <div
+                      ref={artworkRef}
+                      className="relative h-full w-full"
+                      style={{ willChange: 'transform' }}
+                    >
+                      <img
+                        src={plate.src}
+                        alt={plate.alt}
+                        className={`h-full w-full select-none object-contain ${
+                          isNight ? 'plate-blend-night' : 'plate-blend-day-ivory'
+                        }`}
+                        draggable={false}
+                      />
+                    </div>
                   </motion.div>
                 </div>
 
-                {/* 深钴蓝实体垂直展签带：FOCUS STUDIO · LING YUAN */}
-                <div
+                {/* Layer 3：错位深钴蓝实体垂直展签带（探出画框上下 12px） */}
+                <motion.div
+                  ref={ribbonRef}
                   data-hero-block="ribbon"
                   role="note"
                   aria-label="专注工坊竖排展签"
-                  className="exhibition-ribbon ml-2 flex w-[24px] shrink-0 select-none flex-col items-center justify-between py-3 sm:ml-3 sm:w-[30px] sm:py-4"
+                  initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.72, delay: 0.32, ease: EASE_OUT_EXPO }}
+                  className="exhibition-ribbon exhibition-ribbon-elevated -my-2.5 ml-3 flex w-[24px] shrink-0 select-none flex-col items-center justify-between py-3.5 sm:-my-3 sm:ml-4 sm:w-[30px] sm:py-4"
+                  style={{ willChange: 'transform' }}
                 >
                   <span className="h-1.5 w-1.5 bg-current opacity-85" />
                   <span className="exhibition-ribbon-text whitespace-nowrap font-mono text-[9.5px] uppercase sm:text-[10.5px]">
                     FOCUS STUDIO · LING YUAN
                   </span>
-                  <span className="font-mono text-[9px] opacity-80">02</span>
-                </div>
+                  <span className="font-mono text-[9px] opacity-85">02</span>
+                </motion.div>
               </div>
 
-              {/* 底部极轻操作角标（移动端同列附清晰分段视图切换） */}
-              <div className="mt-3 flex w-full items-center justify-between gap-4 border-t border-hairline pt-2.5 text-[12px] tracking-[0.14em] md:justify-end">
+              {/* 底部极轻操作角标（留足空间容纳探出展签下缘） */}
+              <div className="mt-5 flex w-full items-center justify-between gap-4 border-t border-hairline pt-2.5 text-[12px] tracking-[0.14em] md:justify-end">
                 {!pureMode && (
                   <div
                     role="group"
                     aria-label="移动端主视图切换"
-                    className="inline-flex border border-hairline-strong sm:hidden"
+                    className="inline-flex border border-hairline-strong bg-paper-inset sm:hidden"
                   >
                     <button
                       type="button"
@@ -830,24 +851,22 @@ export default function FocusStageHero({
                 )}
 
                 <div className="ml-auto flex items-center gap-4">
-                  <span className="hidden font-mono text-[11.5px] tracking-[0.14em] text-ink-muted md:inline">
+                  <span className="hidden font-mono text-[11.5px] uppercase tracking-[0.14em] text-ink-muted md:inline">
                     {plate.caption}
                   </span>
                   <button
                     type="button"
                     onClick={onTogglePureMode}
                     aria-pressed={pureMode}
-                    className={`border-b pb-0.5 text-[13px] transition-colors ${
-                      pureMode
-                        ? 'border-nebula text-nebula'
-                        : 'border-transparent text-ink-secondary hover:border-ink hover:text-ink'
+                    className={`ink-link-underline pb-0.5 text-[13px] transition-colors ${
+                      pureMode ? 'text-nebula' : 'text-ink-secondary hover:text-ink'
                     }`}
                   >
                     {pureMode ? '退出纯净' : '纯净'}
                   </button>
                 </div>
               </div>
-            </motion.div>
+            </div>
           </div>
         </div>
       </div>
@@ -855,7 +874,7 @@ export default function FocusStageHero({
       {/* Row 3：清晰可读的静态 36px 底部状态栏 + 轻微呼吸向下引导箭头 */}
       <div
         data-hero-block="bottom-bar"
-        className={`relative z-20 flex h-[36px] w-full min-w-0 items-center overflow-hidden border-t border-hairline bg-canvas/95 px-4 transition-opacity duration-300 sm:px-8 md:px-10 lg:px-14 ${
+        className={`relative z-20 flex h-[36px] w-full min-w-0 items-center overflow-hidden border-t border-hairline bg-paper-card/95 px-4 transition-opacity duration-300 sm:px-8 md:px-10 lg:px-14 ${
           running ? 'opacity-[0.6] hover:opacity-100' : 'opacity-100'
         }`}
       >
@@ -866,7 +885,7 @@ export default function FocusStageHero({
           <button
             type="button"
             onClick={onScrollToWorkbench}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-mincho text-[12px] font-medium text-ink transition-colors hover:text-cobalt"
+            className="ink-link-underline inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-mincho text-[12px] font-medium text-ink transition-colors hover:text-cobalt"
           >
             <span className="arrow-breathe-down text-cobalt" aria-hidden="true">
               ↓
