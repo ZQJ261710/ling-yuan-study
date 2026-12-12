@@ -1,13 +1,24 @@
 export type StudyMode = 'companion' | 'scholar';
 export type TimeOfDay = 'day' | 'dusk' | 'night';
 export type PlateKey = 'afternoon' | 'study' | 'lamp';
-export type SpreadKey = 'home' | 'gallery' | 'desk' | 'commission' | 'diary';
+export type SectionId = 'top' | 'study' | 'gallery' | 'workbench' | 'reference' | 'notes';
 export type AhogeMood = 'happy' | 'focused' | 'shy';
 export type EasterEggKey = 'ahoge' | 'bunny' | 'hairpin';
 export type DeskItemKey = 'cocoa' | 'cake' | 'bunny' | 'ahoge';
 export type AmbientSoundKey = 'mute' | 'rain' | 'breeze';
 export type GalleryTab = 'illustrations' | 'stickers';
 export type DiaryFilterTag = '全部' | '书房日常' | '歪理集锦' | '优等生笔记' | '爸爸的纸条';
+
+export interface CuratorialSectionMeta {
+  id: SectionId;
+  index: string;
+  enTitle: string;
+  spacedEn: string;
+  zhTitle: string;
+  previewSrc: string;
+  whisper: string;
+  tag: string;
+}
 
 /**
  * 统一拼接 public/assets 路径，确保本地开发与 GitHub Pages 子路径部署零 404。
@@ -149,12 +160,67 @@ export const SITE_META = {
   turnaroundSheet: assetUrl('assets/reference/turnaround-sheet.webp'),
 };
 
-export const SPREAD_BOOKMARKS: { key: SpreadKey; label: string }[] = [
-  { key: 'home', label: '暖阳书房' },
-  { key: 'gallery', label: '画册' },
-  { key: 'desk', label: '书桌工作台' },
-  { key: 'commission', label: '画师约稿卡' },
-  { key: 'diary', label: '碎碎念' },
+export const CURATORIAL_SECTIONS: CuratorialSectionMeta[] = [
+  {
+    id: 'top',
+    index: '00',
+    enTitle: 'TOP',
+    spacedEn: 'T O P',
+    zhTitle: '暖阳书房首屏',
+    previewSrc: assetUrl('assets/plates/plate-afternoon.png'),
+    whisper: '推开门的时候，午后刚好落在窗框里。',
+    tag: 'ARCHIVE NO. 01 · POSTER',
+  },
+  {
+    id: 'study',
+    index: '01',
+    enTitle: 'STUDY',
+    spacedEn: 'S T U D Y',
+    zhTitle: '日常陪伴与微互动',
+    previewSrc: assetUrl('assets/plates/plate-study.png'),
+    whisper: '热可可、每日一题和爸爸的纸条，都收在桌角。',
+    tag: 'DAILY COMPANION',
+  },
+  {
+    id: 'gallery',
+    index: '02',
+    enTitle: 'GALLERY',
+    spacedEn: 'G A L L E R Y',
+    zhTitle: '画册与贴纸本',
+    previewSrc: assetUrl('assets/gallery/illustrations/01-sunlit-design.webp'),
+    whisper: '完整保留每一幅原画幅构图，贴纸单独夹在后半册。',
+    tag: '21 ARCHIVED WORKS',
+  },
+  {
+    id: 'workbench',
+    index: '03',
+    enTitle: 'WORKBENCH',
+    spacedEn: 'W O R K B E N C H',
+    zhTitle: '小小优等生工作台',
+    previewSrc: assetUrl('assets/plates/plate-study.png'),
+    whisper: '坐直身子理清待办与逻辑，不会的地方绝不瞎编。',
+    tag: 'SCHOLAR MODE · DESK',
+  },
+  {
+    id: 'reference',
+    index: '04',
+    enTitle: 'REFERENCE',
+    spacedEn: 'R E F E R E N C E',
+    zhTitle: '画师约稿设定卡',
+    previewSrc: assetUrl('assets/reference/turnaround-sheet.webp'),
+    whisper: '三视图、五组吸色卡与完整人物档案，全部整理齐整了。',
+    tag: 'COMMISSION SHEET',
+  },
+  {
+    id: 'notes',
+    index: '05',
+    enTitle: 'NOTES',
+    spacedEn: 'N O T E S',
+    zhTitle: '书房碎碎念',
+    previewSrc: assetUrl('assets/plates/plate-lamp.png'),
+    whisper: '把日常歪理、优等生笔记和爸爸盖好邮戳的纸条收成编年页。',
+    tag: 'CHRONICLE & LETTERS',
+  },
 ];
 
 export const TIME_LABELS: Record<TimeOfDay, string> = {
@@ -165,12 +231,22 @@ export const TIME_LABELS: Record<TimeOfDay, string> = {
 
 export const AMBIENT_SOUND_LABELS: Record<AmbientSoundKey, string> = {
   mute: '静音',
-  rain: '窗外细雨',
-  breeze: '午后微风',
+  rain: '细雨',
+  breeze: '微风',
 };
 
 /**
- * A. 首页专属 3 张 4:5 竖幅书房画片与精准校准锚点坐标（集中于此，方便后续替换微调）
+ * ============================================================================
+ * 首页 3 张主画片资产与独立交互锚点坐标（无痛替换指南）
+ * ----------------------------------------------------------------------------
+ * 1. 直接同名替换 `public/assets/plates/` 下的 PNG 即可完成换图（不内联打包）：
+ *    - `plate-afternoon.png` (01 · 暖阳)
+ *    - `plate-study.png`     (02 · 专注)
+ *    - `plate-lamp.png`      (03 · 台灯)
+ * 2. 换图后只需微调下方每张画片 `hotspots` 的百分比坐标：
+ *    - `x`: 距离画片左边缘的百分比 (0 ~ 100)
+ *    - `y`: 距离画片顶边缘的百分比 (0 ~ 100)
+ * ============================================================================
  */
 export const HOME_PLATES: Record<PlateKey, HomePlateConfig> = {
   afternoon: {
@@ -178,12 +254,12 @@ export const HOME_PLATES: Record<PlateKey, HomePlateConfig> = {
     code: '01',
     shortLabel: '01 暖阳',
     caption: '午后暖阳 · 怀抱垂耳兔的书房时光',
-    src: assetUrl('assets/plates/plate-afternoon.webp'),
-    alt: '午后暖阳照进浅木书房，零源窝在木椅上怀抱米白色垂耳兔轻笑',
+    src: assetUrl('assets/plates/plate-afternoon.png'),
+    alt: '象牙白纸面微风窗景下，银白长直发的零源微微抬头轻笑，怀抱米白色垂耳兔',
     hotspots: {
-      ahoge: { x: 47, y: 8, label: '呆毛' },
-      hairpin: { x: 63, y: 19, label: '珍珠发夹' },
-      bunny: { x: 68, y: 60, label: '垂耳兔' },
+      ahoge: { x: 55, y: 14, label: '呆毛' },
+      hairpin: { x: 68, y: 34, label: '珍珠发夹' },
+      bunny: { x: 36, y: 78, label: '垂耳兔' },
     },
   },
   study: {
@@ -191,12 +267,12 @@ export const HOME_PLATES: Record<PlateKey, HomePlateConfig> = {
     code: '02',
     shortLabel: '02 专注',
     caption: '小小优等生 · 伏案执笔思考中',
-    src: assetUrl('assets/plates/plate-study.webp'),
-    alt: '零源端正伏在浅木书桌前低头专注执笔书写，垂耳兔靠在书堆旁',
+    src: assetUrl('assets/plates/plate-study.png'),
+    alt: '零源端正伏在书桌前低头专注执钢笔书写，米白垂耳兔安静坐在左侧书堆旁',
     hotspots: {
-      ahoge: { x: 44, y: 15, label: '呆毛' },
-      hairpin: { x: 62, y: 30, label: '珍珠发夹' },
-      bunny: { x: 18, y: 49, label: '垂耳兔' },
+      ahoge: { x: 49, y: 27, label: '呆毛' },
+      hairpin: { x: 67, y: 44, label: '珍珠发夹' },
+      bunny: { x: 13, y: 65, label: '垂耳兔' },
     },
   },
   lamp: {
@@ -204,12 +280,12 @@ export const HOME_PLATES: Record<PlateKey, HomePlateConfig> = {
     code: '03',
     shortLabel: '03 台灯',
     caption: '深夜台灯 · 安静等爸爸收工',
-    src: assetUrl('assets/plates/plate-lamp.webp'),
-    alt: '深蓝夜色窗边亮起一盏黄铜台灯，零源托腮搂着垂耳兔安静轻笑',
+    src: assetUrl('assets/plates/plate-lamp.png'),
+    alt: '淡靛蓝夜窗与黄铜小台灯旁，零源托腮微困含笑，米白垂耳兔靠在身侧',
     hotspots: {
-      ahoge: { x: 41, y: 15, label: '呆毛' },
-      hairpin: { x: 69, y: 27, label: '珍珠发夹' },
-      bunny: { x: 68, y: 69, label: '垂耳兔' },
+      ahoge: { x: 36, y: 30, label: '呆毛' },
+      hairpin: { x: 63, y: 44, label: '珍珠发夹' },
+      bunny: { x: 84, y: 78, label: '垂耳兔' },
     },
   },
 };
@@ -217,44 +293,59 @@ export const HOME_PLATES: Record<PlateKey, HomePlateConfig> = {
 export const PLATE_ORDER: PlateKey[] = ['afternoon', 'study', 'lamp'];
 
 /**
- * 读取本地真实时间返回四档作息状态（清晨 / 午后 / 傍晚 / 深夜）
+ * 读取本地真实时间返回四档作息状态与花谱风纵排时令短句（清晨 / 午后 / 傍晚 / 深夜）
  */
 export function getRealTimeRoutine(date: Date = new Date()): {
   period: string;
   detail: string;
   dateLabel: string;
+  timeText: string;
+  verticalPoem: string;
 } {
   const hour = date.getHours();
   const month = date.getMonth() + 1;
   const day = date.getDate();
   const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const dateLabel = `${month} 月 ${day} 日 · ${weekdays[date.getDay()]}`;
+  const timeText = date.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 
   if (hour >= 5 && hour < 11) {
     return {
       period: '清晨书房',
       detail: '刚拉开白纱窗帘，把垂耳兔摆在窗边晒太阳',
       dateLabel,
+      timeText,
+      verticalPoem: '晨风拂过白纱窗，银发沾着微凉的晴光',
     };
   }
   if (hour >= 11 && hour < 17) {
     return {
       period: '午后暖阳',
-      detail: '窝在木椅软垫上晃着脚丫，等爸爸一起翻书',
+      detail: '窝在书桌边轻晃脚丫，等爸爸一起翻开今天',
       dateLabel,
+      timeText,
+      verticalPoem: '午后斜阳栖在页角，书房里只有纸页轻响',
     };
   }
   if (hour >= 17 && hour < 21) {
     return {
       period: '傍晚余晖',
-      detail: '把白天的便签纸整理齐整，闻见窗外晚风的味道',
+      detail: '把白天的便签整理齐整，闻见窗外晚风的味道',
       dateLabel,
+      timeText,
+      verticalPoem: '薄暮染淡窗格蓝影，收起白日细碎的念头',
     };
   }
   return {
     period: '深夜台灯',
     detail: '抱着垂耳兔轻轻揉眼睛，安静等爸爸早点休息',
     dateLabel,
+    timeText,
+    verticalPoem: '一盏暖金台灯守夜，等爸爸把余事写完',
   };
 }
 
@@ -274,7 +365,7 @@ export const INITIAL_DIALOGUES: Record<'shy' | 'relaxed' | 'scholar' | 'lamp', S
   },
   scholar: {
     action: '（自然坐直身子，把横线笔记本摊平，眼神清澈专注地握好钢笔）',
-    line: '交给我吧，爸爸。右边的「书桌工作台」已经替你留好页签了，要理待办、拆步骤或者查归档卡，翻过去我们就开始。',
+    line: '交给我吧，爸爸。下面的「03 WORKBENCH · 书桌工作台」已经替你摊开待办与归档卡了，有正经任务随时往下翻。',
     mood: 'focused',
   },
   lamp: {
@@ -577,7 +668,7 @@ export function craftDadNoteReply(noteText: string): StudyDialogue {
   if (lower.includes('bug') || text.includes('代码') || text.includes('调试') || text.includes('重构') || text.includes('项目')) {
     return {
       action: '（头顶呆毛微微绷直，眼神一下子变得认真又明亮）',
-      line: '收到爸爸的开工纸条！要是遇到卡壳的逻辑或者需要拆步骤，翻到「书桌工作台」，源源随时坐直身子帮你一起排查。',
+      line: '收到爸爸的开工纸条！要是遇到卡壳的逻辑或者需要拆步骤，往下走到「03 WORKBENCH · 书桌工作台」，源源随时坐直身子帮你一起排查。',
       mood: 'focused',
     };
   }
@@ -1160,8 +1251,8 @@ export async function askLingYuanDesk(question: string): Promise<DeskReply> {
       id: `reply-${Date.now()}`,
       honestFallback: false,
       opening: '（把笔帽轻轻盖到笔尾，眼神清澈专注）交给我吧，爸爸，我们把任务拆成三步：',
-      body: `1. 明确单一交付边界：用一句话写明“做到何种状态算完成”，防止范围蔓延。\n2. 拆分为 3 个独立子项：优先处理阻塞主线的核心环节，每项控制在 30 至 45 分钟内可验收。\n3. 逐项闭环归档：每完成一项即在左页待办勾选并记录结果，降低上下文切换损耗。`,
-      closing: '方案理清啦，爸爸可以直接在左页待办清单里记下第一步。',
+      body: `1. 明确单一交付边界：用一句话写明“做到何种状态算完成”，防止范围蔓延。\n2. 拆分为 3 个独立子项：优先处理阻塞主线的核心环节，每项控制在 30 至 45 分钟内可验收。\n3. 逐项闭环归档：每完成一项即在左栏待办勾选并记录结果，降低上下文切换损耗。`,
+      closing: '方案理清啦，爸爸可以直接在左栏待办清单里记下第一步。',
       timestamp: now,
     };
   }
@@ -1170,9 +1261,9 @@ export async function askLingYuanDesk(question: string): Promise<DeskReply> {
     return {
       id: `reply-${Date.now()}`,
       honestFallback: false,
-      opening: '（顺手把精装本翻到画师约稿页）爸爸，给画师的核心锚点整理如下：',
-      body: `1. 比例与年龄：7 岁左右，5～5.5 头身，幼态小圆脸配柔和婴儿肥与暖粉腮红。\n2. 色值控制：主发银白（#F3F4F6）配极淡天蓝/薰衣草挑染（#93C5FD / #C4B5FD）；瞳孔星云紫罗兰渐变（#6D28D9 → #A855F7）；深藏青开衫（#1E293B）压住明度。\n3. 参考与避雷：附上高清三视图，并明确标注“无科幻全息光效、无面部编号贴纸、保持暖阳水彩/绘本质感”。`,
-      closing: '右侧书签翻到「画师约稿卡」就能直接一键吸色和复制完整 System Prompt。',
+      opening: '（顺手把参考档案翻到画师约稿页）爸爸，给画师的核心锚点整理如下：',
+      body: `1. 比例与年龄：7 岁左右，5～5.5 头身，幼态小圆脸配柔和婴儿肥与暖粉腮红。\n2. 色值控制：主发银白（#F3F4F6）配极淡天蓝/薰衣草挑染（#93C5FD / #C4B5FD）；瞳孔星云紫罗兰渐变（#6D28D9 → #A855F7）；深藏青开衫（#1E293B）压住明度。\n3. 参考与避雷：附上高清三视图，并明确标注“无科幻全息光效、无面部编号贴纸、保持清爽细腻的日系画集质感”。`,
+      closing: '往下到「04 REFERENCE · 画师约稿卡」就能直接一键吸色和复制完整 System Prompt。',
       timestamp: now,
     };
   }
