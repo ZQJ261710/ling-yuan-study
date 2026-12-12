@@ -23,6 +23,10 @@ import {
   type TimeOfDay,
 } from './data/lingyuanData';
 import { disposeStudyAudio, playFocusChime, setAmbientSound } from './utils/studyAudio';
+import {
+  runInkSpreadTransition,
+  type InkTransitionOrigin,
+} from './utils/themeTransition';
 import CustomInkCursor from './components/CustomInkCursor';
 import CuratorialMenuOverlay from './components/CuratorialMenuOverlay';
 import FloatingHeader from './components/FloatingHeader';
@@ -79,6 +83,7 @@ export default function App() {
   const [ambientSound, setAmbientSoundState] = useState<AmbientSoundKey>('mute');
   const [pureMode, setPureMode] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [overDarkSection, setOverDarkSection] = useState(false);
 
   // 由双轴正交唯一推导当前主画片
   const activePlate: PlateKey =
@@ -161,6 +166,39 @@ export default function App() {
     bunny: 0,
     ahoge: 0,
   });
+
+  // 实时监测固定顶栏是否悬浮在深蓝美术馆（02 GALLERY）上方，白天自动反色防导航隐形
+  useEffect(() => {
+    const checkHeaderOverlap = () => {
+      const gallery = document.getElementById('section-gallery');
+      if (!gallery) {
+        setOverDarkSection(false);
+        return;
+      }
+      const rect = gallery.getBoundingClientRect();
+      // 固定顶栏中心约位于视口顶部 24~44px 区间
+      setOverDarkSection(rect.top <= 42 && rect.bottom >= 22);
+    };
+
+    checkHeaderOverlap();
+
+    const galleryEl = document.getElementById('section-gallery');
+    let observer: IntersectionObserver | null = null;
+    if (galleryEl && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(() => checkHeaderOverlap(), {
+        threshold: [0, 0.02, 0.1, 0.5, 0.9, 1],
+      });
+      observer.observe(galleryEl);
+    }
+
+    window.addEventListener('scroll', checkHeaderOverlap, { passive: true });
+    window.addEventListener('resize', checkHeaderOverlap, { passive: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', checkHeaderOverlap);
+      window.removeEventListener('resize', checkHeaderOverlap);
+    };
+  }, []);
 
   // 同步整站昼夜极性 data-theme
   useEffect(() => {
@@ -297,21 +335,28 @@ export default function App() {
     [timeOfDay]
   );
 
-  // 右上角光影切换：仅切换全局光影与昼夜反色，不覆盖当前模式
+  // 右上角光影切换：仅切换全局光影与昼夜反色，并以点击坐标为圆心触发墨水扩散 View Transition
   const handleChangeTime = useCallback(
-    (nextTime: TimeOfDay) => {
-      setTimeOfDay(nextTime);
-      if (mode === 'companion') {
-        setDialogue(
-          nextTime === 'night'
-            ? INITIAL_DIALOGUES.companionNight
-            : nextTime === 'dusk'
-              ? INITIAL_DIALOGUES.companionDusk
-              : INITIAL_DIALOGUES.companionDay
-        );
-      }
+    (nextTime: TimeOfDay, origin?: InkTransitionOrigin) => {
+      if (nextTime === timeOfDay) return;
+
+      const applyChange = () => {
+        document.documentElement.setAttribute('data-theme', nextTime);
+        setTimeOfDay(nextTime);
+        if (mode === 'companion') {
+          setDialogue(
+            nextTime === 'night'
+              ? INITIAL_DIALOGUES.companionNight
+              : nextTime === 'dusk'
+                ? INITIAL_DIALOGUES.companionDusk
+                : INITIAL_DIALOGUES.companionDay
+          );
+        }
+      };
+
+      runInkSpreadTransition(applyChange, origin);
     },
-    [mode]
+    [mode, timeOfDay]
   );
 
   // 专注计时控制
@@ -573,6 +618,7 @@ export default function App() {
         mode={mode}
         timeOfDay={timeOfDay}
         ambientSound={ambientSound}
+        overDarkSection={overDarkSection}
         onChangeMode={handleChangeMode}
         onChangeTime={handleChangeTime}
         onChangeSound={handleChangeSound}

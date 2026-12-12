@@ -300,12 +300,181 @@ body {
   background: var(--line-strong);
 }
 
+/* ============================================================================
+ * 6. View Transitions API 点击坐标圆形墨水扩散转场
+ * ============================================================================ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 999;
+}
+
+html.is-ink-transitioning,
+html.is-ink-transitioning body,
+html.is-ink-transitioning header,
+html.is-ink-transitioning section {
+  transition: none !important;
+}
+
+/* ============================================================================
+ * 7. 首屏「木漏れ日」晃动窗影与悬浮微尘（仅 GPU transform / opacity）
+ * ============================================================================ */
+@keyframes komorebi-window-sway {
+  0% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(8px, 5px, 0) rotate(0.75deg);
+  }
+}
+
+@keyframes komorebi-leaf-a {
+  0% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(7px, -4px, 0) rotate(1.4deg);
+  }
+  100% {
+    transform: translate3d(-4px, 6px, 0) rotate(-1.1deg);
+  }
+}
+
+@keyframes komorebi-leaf-b {
+  0% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-8px, 5px, 0) rotate(-1.3deg);
+  }
+  100% {
+    transform: translate3d(5px, -3px, 0) rotate(1.1deg);
+  }
+}
+
+@keyframes komorebi-mote-drift {
+  0% {
+    transform: translate3d(0px, 0px, 0) scale(0.92);
+    opacity: 0.14;
+  }
+  38% {
+    transform: translate3d(9px, -14px, 0) scale(1.08);
+    opacity: 0.56;
+  }
+  72% {
+    transform: translate3d(-6px, -24px, 0) scale(0.98);
+    opacity: 0.34;
+  }
+  100% {
+    transform: translate3d(4px, -34px, 0) scale(0.88);
+    opacity: 0.12;
+  }
+}
+
+.komorebi-window-sway {
+  transform-origin: 18% 12%;
+  animation: komorebi-window-sway 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.komorebi-leaf-sway-a {
+  transform-origin: 4% 20%;
+  animation: komorebi-leaf-a 15s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.komorebi-leaf-sway-b {
+  transform-origin: 84% 4%;
+  animation: komorebi-leaf-b 19s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.komorebi-mote {
+  animation-name: komorebi-mote-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform, opacity;
+}
+
+.hero-lamp-spotlight {
+  background: radial-gradient(
+    46% 52% at 62% 22%,
+    rgba(248, 220, 152, 0.14) 0%,
+    rgba(242, 204, 126, 0.055) 42%,
+    transparent 78%
+  );
+}
+
+/* ============================================================================
+ * 8. 02 GALLERY 深蓝美术馆暗房 & 固定顶栏自动反色作用域
+ * ============================================================================ */
+.gallery-darkroom {
+  --bg-canvas: #0b1120;
+  --bg-elevated: #121b30;
+  --ink-primary: #faf8f0;
+  --ink-secondary: #d5dceb;
+  --ink-muted: rgba(250, 248, 240, 0.64);
+  --ink-faint: rgba(250, 248, 240, 0.38);
+  --line-hairline: rgba(250, 248, 240, 0.18);
+  --line-strong: rgba(250, 248, 240, 0.42);
+  --accent-blue: #8cb2f5;
+  --accent-violet: #b69cf5;
+  --accent-gold: #f5d68c;
+  --accent-blush: #f2a0b3;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+[data-theme='night'] .gallery-darkroom {
+  --bg-canvas: #070c17;
+  --bg-elevated: #0d1527;
+  --line-hairline: rgba(242, 244, 250, 0.16);
+  --line-strong: rgba(242, 244, 250, 0.38);
+}
+
+.gallery-spotlight {
+  background: radial-gradient(
+    64% 60% at 50% 42%,
+    rgba(250, 248, 240, 0.085) 0%,
+    rgba(140, 178, 245, 0.03) 48%,
+    transparent 78%
+  );
+}
+
+/* 白天模式下固定顶栏悬浮在深蓝美术馆上方时自动平滑反色 */
+.header-darkroom-invert {
+  --bg-canvas: #0b1120;
+  --ink-primary: #faf8f0;
+  --ink-secondary: #d5dceb;
+  --ink-muted: rgba(250, 248, 240, 0.68);
+  --ink-faint: rgba(250, 248, 240, 0.42);
+  --line-hairline: rgba(250, 248, 240, 0.2);
+  --line-strong: rgba(250, 248, 240, 0.44);
+  --accent-blue: #8cb2f5;
+  --accent-violet: #b69cf5;
+  --accent-gold: #f5d68c;
+  color: var(--ink-primary);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .marquee-track,
-  .scroll-hairline-anim {
+  .scroll-hairline-anim,
+  .komorebi-window-sway,
+  .komorebi-leaf-sway-a,
+  .komorebi-leaf-sway-b,
+  .komorebi-mote {
     animation: none;
   }
 }

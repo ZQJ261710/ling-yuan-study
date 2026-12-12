@@ -6,14 +6,19 @@ import {
   type StudyMode,
   type TimeOfDay,
 } from '../data/lingyuanData';
+import {
+  getClickOriginFromEvent,
+  type InkTransitionOrigin,
+} from '../utils/themeTransition';
 import { AudioWaveBars } from './HairlineDecor';
 
 interface FloatingHeaderProps {
   mode: StudyMode;
   timeOfDay: TimeOfDay;
   ambientSound: AmbientSoundKey;
+  overDarkSection: boolean;
   onChangeMode: (mode: StudyMode) => void;
-  onChangeTime: (time: TimeOfDay) => void;
+  onChangeTime: (time: TimeOfDay, origin?: InkTransitionOrigin) => void;
   onChangeSound: (sound: AmbientSoundKey) => void;
   onOpenMenu: () => void;
   onScrollTop: () => void;
@@ -31,6 +36,7 @@ export default function FloatingHeader({
   mode,
   timeOfDay,
   ambientSound,
+  overDarkSection,
   onChangeMode,
   onChangeTime,
   onChangeSound,
@@ -51,8 +57,14 @@ export default function FloatingHeader({
     onChangeSound(SOUND_KEYS[(idx + 1) % SOUND_KEYS.length]);
   };
 
+  const invertOverDarkroom = timeOfDay !== 'night' && overDarkSection;
+
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-4 sm:px-8 sm:py-5 lg:px-10">
+    <header
+      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-4 transition-colors duration-300 sm:px-8 sm:py-5 lg:px-10 ${
+        invertOverDarkroom ? 'header-darkroom-invert' : ''
+      }`}
+    >
       {/* 滚动后浮现的极轻同色羽化顶幕，无卡片框线，彻底避免正文从透明顶栏字后穿过 */}
       <div
         aria-hidden="true"
@@ -128,7 +140,7 @@ export default function FloatingHeader({
                   )}
                   <button
                     type="button"
-                    onClick={() => onChangeTime(key)}
+                    onClick={(e) => onChangeTime(key, getClickOriginFromEvent(e))}
                     aria-pressed={active}
                     className={`whitespace-nowrap border-b pb-0.5 transition-colors ${
                       active

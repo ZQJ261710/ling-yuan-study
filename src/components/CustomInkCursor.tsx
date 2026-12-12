@@ -15,6 +15,7 @@ export default function CustomInkCursor({ timeOfDay, menuOpen }: CustomInkCursor
   const [enabled, setEnabled] = useState(false);
   const [visible, setVisible] = useState(false);
   const [hoverInteractive, setHoverInteractive] = useState(false);
+  const [hoverDarkroom, setHoverDarkroom] = useState(false);
   const [pressed, setPressed] = useState(false);
 
   const dotRef = useRef<HTMLDivElement>(null);
@@ -54,6 +55,9 @@ export default function CustomInkCursor({ timeOfDay, menuOpen }: CustomInkCursor
       targetPos.current.y = e.clientY;
       setVisible(true);
       setHoverInteractive(isInteractiveTarget(e.target));
+      setHoverDarkroom(
+        e.target instanceof Element ? Boolean(e.target.closest('.gallery-darkroom')) : false
+      );
     };
 
     const onLeave = () => setVisible(false);
@@ -92,8 +96,9 @@ export default function CustomInkCursor({ timeOfDay, menuOpen }: CustomInkCursor
 
   if (!enabled) return null;
 
-  // MENU 遮罩反色，因此光标也随之精准反色
-  const invertedLightInk = (timeOfDay === 'night') !== menuOpen;
+  // MENU 遮罩反色、或白天指针进入深蓝美术馆暗房时，光标同步自动反色
+  const baseDarkSurface = timeOfDay === 'night' || hoverDarkroom;
+  const invertedLightInk = menuOpen ? timeOfDay !== 'night' : baseDarkSurface;
   const dotColor = hoverInteractive
     ? invertedLightInk
       ? '#b69cf5'
