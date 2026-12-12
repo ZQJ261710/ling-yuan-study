@@ -184,7 +184,7 @@ export interface FocusDailyStats {
 export const POMODORO_SCHEMES: Record<PomodoroSchemeKey, PomodoroSchemeConfig> = {
   '25-5': {
     key: '25-5',
-    label: '标准 25/5',
+    label: '25 / 5 标准',
     focusMinutes: 25,
     shortBreakMinutes: 5,
     longBreakMinutes: 15,
@@ -192,7 +192,7 @@ export const POMODORO_SCHEMES: Record<PomodoroSchemeKey, PomodoroSchemeConfig> =
   },
   '50-10': {
     key: '50-10',
-    label: '深度 50/10',
+    label: '50 / 10 深度',
     focusMinutes: 50,
     shortBreakMinutes: 10,
     longBreakMinutes: 20,
@@ -201,13 +201,15 @@ export const POMODORO_SCHEMES: Record<PomodoroSchemeKey, PomodoroSchemeConfig> =
 };
 
 export const POMODORO_WHISPERS = {
-  idle: '选好这轮要做的事，准备好了就按开始。',
+  idle: '选好这轮要做的事，按蓝键就开始。',
+  taskSelected: (title: string) =>
+    `这轮先专心处理「${title.length > 18 ? `${title.slice(0, 18)}…` : title}」，准备好了就按开始。`,
   focusing: '各自忙手上的事，时间到了我会叫你。',
   paused: '先停一下也行，记好刚才停在哪一行。',
   shortBreak: (mins: number) => `这一轮结束了。离开屏幕${mins === 10 ? '十' : '五'}分钟，去倒杯水。`,
   longBreak: (mins: number) =>
     `已经四轮了。别硬撑，好好歇${mins === 20 ? '二十' : '十五'}分钟再回来。`,
-  breakFinished: '休息时间到。准备好了就点开始吧。',
+  breakFinished: '休息时间到。准备好了就按蓝键继续。',
 };
 
 export const SITE_META = {

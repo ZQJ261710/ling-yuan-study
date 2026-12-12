@@ -668,7 +668,7 @@ export default function App() {
     }
   }, [notifyEnabled, notifySupported]);
 
-  // 任务双向同步
+  // 任务双向同步（选定或新建目标时同步更新零源伴学提示）
   const handleCreateAndBindTask = useCallback((text: string) => {
     const cleaned = text.trim();
     if (!cleaned) return;
@@ -691,7 +691,10 @@ export default function App() {
       setActiveTaskId(created.id);
       return [created, ...prev];
     });
-  }, []);
+    if (!timerRunning) {
+      setFocusWhisper(POMODORO_WHISPERS.taskSelected(cleaned));
+    }
+  }, [timerRunning]);
 
   const handleAddTask = useCallback((text: string) => {
     const created: DeskTask = {
@@ -708,10 +711,17 @@ export default function App() {
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
   }, []);
 
-  const handleBindExistingTask = useCallback((id: string) => {
-    setActiveTaskId(id);
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, priority: 'focus' } : t)));
-  }, []);
+  const handleBindExistingTask = useCallback(
+    (id: string) => {
+      setActiveTaskId(id);
+      const found = tasks.find((t) => t.id === id);
+      if (found && !timerRunning) {
+        setFocusWhisper(POMODORO_WHISPERS.taskSelected(found.text));
+      }
+      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, priority: 'focus' } : t)));
+    },
+    [tasks, timerRunning]
+  );
 
   const handleRemoveTask = useCallback((id: string) => {
     setTasks((prev) => prev.filter((t) => t.id !== id));
@@ -772,6 +782,7 @@ export default function App() {
         timeOfDay={timeOfDay}
         ambientSound={ambientSound}
         overDarkSection={overDarkSection}
+        focusDimmed={mode === 'scholar' && timerRunning && !menuOpen}
         onChangeMode={handleChangeMode}
         onChangeTime={handleChangeTime}
         onChangeSound={handleChangeSound}
@@ -798,6 +809,7 @@ export default function App() {
         activeSectionId={activeSectionId}
         overDarkSection={overDarkRuler}
         hidden={pureMode || menuOpen || immersiveOpen}
+        focusDimmed={mode === 'scholar' && timerRunning}
         onNavigate={handleNavigate}
       />
 
