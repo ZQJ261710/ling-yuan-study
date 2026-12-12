@@ -86,7 +86,7 @@ export default function HeroSection({
       ref={stageRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative grid min-h-[100dvh] w-full grid-cols-[minmax(0,1fr)] grid-rows-[var(--header-height)_minmax(0,1fr)_32px] overflow-hidden md:h-[100dvh] md:min-h-[700px]"
+      className="relative grid min-h-[100dvh] w-full grid-cols-[minmax(0,1fr)] grid-rows-[var(--header-height)_minmax(0,1fr)_36px] overflow-hidden md:h-[100dvh] md:min-h-[700px]"
     >
       {/* 极轻顶栏分隔细线（无四周杂乱飘浮英文） */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
@@ -100,7 +100,7 @@ export default function HeroSection({
       <div aria-hidden="true" className="w-full" />
 
       {/* Row 2：minmax(0, 1fr) 左右非对称海报主体（左 45% 引导展板 / 右 55% 大幅立绘舞台） */}
-      <div className="relative z-20 mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[1580px] px-5 py-5 sm:px-8 md:px-10 md:py-5 lg:px-14 lg:py-6 xl:pr-36 2xl:pr-28">
+      <div className="relative z-20 mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[1580px] px-5 py-5 sm:px-8 md:px-10 md:py-5 lg:px-14 lg:py-6 xl:pr-40 2xl:pr-32">
         <div className="grid h-full min-h-0 w-full min-w-0 grid-cols-1 gap-7 md:grid-cols-[minmax(0,45%)_minmax(0,55%)] md:gap-8 lg:gap-12">
           {/* 左 45%：严格流式纵向排列（01 ARCHIVE → 主标 + 一句话定位 + 短句 → 双路径行动入口） */}
           <div
@@ -119,10 +119,10 @@ export default function HeroSection({
               transition={{ duration: 0.7, delay: 0.08 }}
               className="flex items-baseline justify-between border-b border-hairline pb-3"
             >
-              <span className="font-mono text-[10px] uppercase tracking-[0.28em] text-ink-muted">
+              <span className="font-mono text-[12px] font-medium uppercase tracking-[0.22em] text-ink-secondary">
                 01 · ARCHIVE
               </span>
-              <span className="font-mono text-[10px] tracking-[0.2em] text-ink-faint">
+              <span className="font-mono text-[12px] tracking-[0.16em] text-ink-muted">
                 {sceneCopy.periodLabel}
               </span>
             </motion.div>
@@ -159,7 +159,7 @@ export default function HeroSection({
                     零源
                   </span>
                   <span aria-hidden="true" className="h-px w-8 bg-hairline-strong" />
-                  <span className="font-mincho text-xs tracking-[0.22em] text-ink-muted">
+                  <span className="font-mincho text-[13.5px] tracking-[0.18em] text-ink-secondary">
                     零源的书房
                   </span>
                 </div>
@@ -168,9 +168,10 @@ export default function HeroSection({
               {/* 一句话清晰定位 + 当前光影短句（各自占据独立流式网格行，绝无叠字可能） */}
               <div
                 data-hero-block="tagline"
-                className="flex flex-col gap-3 border-l border-hairline-strong pl-4"
+                className="flex flex-col gap-3 border-l-2 pl-4"
+                style={{ borderColor: isNight ? '#8CB2F5' : '#1B3578' }}
               >
-                <p className="text-pretty font-mincho text-[13px] leading-7 tracking-[0.08em] text-ink sm:text-sm">
+                <p className="text-pretty font-mincho text-[14px] leading-7 tracking-[0.06em] text-ink sm:text-[14.5px]">
                   七岁，外静内皮。这里是她的午后书房与插画归档。
                 </p>
                 <AnimatePresence mode="wait">
@@ -180,7 +181,7 @@ export default function HeroSection({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.28 }}
-                    className="text-pretty font-mincho text-xs leading-6 tracking-[0.14em] text-ink-muted"
+                    className="text-pretty font-mincho text-[13.5px] leading-6 tracking-[0.1em] text-ink-secondary"
                   >
                     {sceneCopy.periodLabel} · “{sceneCopy.verticalPoem}”
                   </motion.p>
@@ -188,22 +189,17 @@ export default function HeroSection({
               </div>
             </motion.div>
 
-            {/* 第三眼：双路径明牌行动入口按钮（零圆角印刷风） */}
+            {/* 第三眼：双路径明牌行动入口按钮（48px 高度与优等生主按钮设计语言高度统一） */}
             <motion.div
               data-hero-block="cta-row"
               animate={{ opacity: revealed ? 1 : 0 }}
               transition={{ duration: 0.75, delay: 0.22 }}
-              className="flex flex-col gap-3 border-t border-hairline pt-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4"
+              className="flex flex-col gap-3 border-t border-hairline pt-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5"
             >
               <button
                 type="button"
                 onClick={onScrollToStudy}
-                className="inline-flex items-center justify-center whitespace-nowrap border px-5 py-2.5 font-mincho text-xs tracking-[0.2em] transition-opacity hover:opacity-90"
-                style={{
-                  backgroundColor: isNight ? '#1E3C88' : '#1B3578',
-                  borderColor: isNight ? 'rgba(169, 194, 245, 0.55)' : '#1B3578',
-                  color: '#FAF8F0',
-                }}
+                className="btn-primary-cobalt inline-flex h-[48px] items-center justify-center whitespace-nowrap px-7 font-mincho text-[14px] font-medium tracking-[0.16em]"
               >
                 往下逛逛书房 ↓
               </button>
@@ -211,7 +207,7 @@ export default function HeroSection({
               <button
                 type="button"
                 onClick={() => onChangeMode('scholar')}
-                className="inline-flex items-center justify-center whitespace-nowrap border border-hairline-strong bg-transparent px-5 py-2.5 font-mincho text-xs tracking-[0.2em] text-ink transition-colors hover:border-ink hover:bg-surface"
+                className="inline-flex h-[48px] items-center justify-center whitespace-nowrap border border-hairline-strong bg-transparent px-6 font-mincho text-[13.5px] font-medium tracking-[0.14em] text-ink transition-colors hover:border-ink hover:bg-surface"
               >
                 进入专注番茄钟 →
               </button>
@@ -342,29 +338,26 @@ export default function HeroSection({
                 </div>
               </div>
 
-              {/* 画片底部极轻细线角标：纯净视图开关（移动端同列附主视图直切） */}
-              <div className="mt-3 flex w-full items-center justify-between gap-4 border-t border-hairline pt-2 text-[11px] tracking-[0.16em] md:justify-end">
+              {/* 画片底部极轻细线角标：纯净视图开关（移动端同列附清晰分段视图切换） */}
+              <div className="mt-3 flex w-full items-center justify-between gap-4 border-t border-hairline pt-2.5 text-[12px] tracking-[0.14em] md:justify-end">
                 {!pureMode && (
                   <div
                     role="group"
                     aria-label="移动端主视图切换"
-                    className="flex items-center gap-2.5 sm:hidden"
+                    className="inline-flex border border-hairline-strong sm:hidden"
                   >
                     <button
                       type="button"
                       onClick={() => onChangeMode('companion')}
                       aria-pressed
-                      className="border-b border-ink pb-0.5 text-ink"
+                      className="bg-ink px-2.5 py-1 font-mincho text-[12.5px] font-medium text-canvas"
                     >
                       日常陪伴
                     </button>
-                    <span aria-hidden="true" className="text-ink-faint">
-                      |
-                    </span>
                     <button
                       type="button"
                       onClick={() => onChangeMode('scholar')}
-                      className="border-b border-transparent pb-0.5 text-ink-muted hover:text-cobalt"
+                      className="border-l border-hairline-strong px-2.5 py-1 font-mincho text-[12.5px] text-ink-secondary"
                     >
                       小小优等生
                     </button>
@@ -372,17 +365,17 @@ export default function HeroSection({
                 )}
 
                 <div className="ml-auto flex items-center gap-4">
-                  <span className="hidden font-mono text-[10px] tracking-[0.18em] text-ink-faint md:inline">
+                  <span className="hidden font-mono text-[11.5px] tracking-[0.14em] text-ink-muted md:inline">
                     {plate.caption}
                   </span>
                   <button
                     type="button"
                     onClick={onTogglePureMode}
                     aria-pressed={pureMode}
-                    className={`border-b pb-0.5 transition-colors ${
+                    className={`border-b pb-0.5 text-[13px] transition-colors ${
                       pureMode
                         ? 'border-nebula text-nebula'
-                        : 'border-transparent text-ink-muted hover:border-ink hover:text-ink'
+                        : 'border-transparent text-ink-secondary hover:border-ink hover:text-ink'
                     }`}
                   >
                     {pureMode ? '退出纯净' : '纯净'}
@@ -394,21 +387,24 @@ export default function HeroSection({
         </div>
       </div>
 
-      {/* Row 3：安静静态 32px 极简底栏（彻底取消横滚跑马灯，消除视线干扰与底边裁切） */}
+      {/* Row 3：清晰可读的静态 36px 极简底栏 + 轻微呼吸向下引导箭头 */}
       <div
         data-hero-block="bottom-bar"
-        className="relative z-20 flex h-[32px] w-full min-w-0 items-center overflow-hidden border-t border-hairline bg-canvas/90 px-4 sm:px-8 md:px-10 lg:px-14"
+        className="relative z-20 flex h-[36px] w-full min-w-0 items-center overflow-hidden border-t border-hairline bg-canvas/95 px-4 sm:px-8 md:px-10 lg:px-14"
       >
-        <div className="mx-auto flex w-full min-w-0 max-w-[1580px] items-center justify-between gap-3 font-mono text-[10px] tracking-[0.1em] text-ink-muted sm:gap-4 sm:tracking-[0.2em]">
-          <span className="min-w-0 flex-1 truncate">
+        <div className="mx-auto flex w-full min-w-0 max-w-[1580px] items-center justify-between gap-3 text-[12px] tracking-[0.08em] text-ink-secondary sm:gap-4 sm:tracking-[0.14em]">
+          <span className="min-w-0 flex-1 truncate font-mono">
             {dateLabel} · {sceneCopy.marqueeStatus}
           </span>
           <button
             type="button"
             onClick={onScrollToStudy}
-            className="shrink-0 whitespace-nowrap transition-colors hover:text-ink"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-mincho text-[12px] font-medium text-ink transition-colors hover:text-cobalt"
           >
-            00 / 03 · 向下滑动继续
+            <span className="arrow-breathe-down text-cobalt" aria-hidden="true">
+              ↓
+            </span>
+            <span>向下逛逛角色档案与画册</span>
           </button>
         </div>
       </div>
