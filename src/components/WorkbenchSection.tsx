@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ARCHIVE_TEMPLATES,
-  INITIAL_DESK_TASKS,
   askLingYuanDesk,
   type DeskReply,
   type DeskTask,
@@ -10,34 +9,35 @@ import {
 import EditorialSectionHeader from './EditorialSectionHeader';
 import { AhogeMoodMark, CheckHairline, CloseHairline, CopyHairline } from './HairlineDecor';
 
-const TASKS_STORAGE_KEY = 'lingyuan_desk_tasks_v1';
+interface WorkbenchSectionProps {
+  tasks: DeskTask[];
+  activeGoalTaskId: string | null;
+  onAddTask: (text: string) => void;
+  onToggleTask: (id: string) => void;
+  onSetFocusGoalTask: (id: string) => void;
+  onRemoveTask: (id: string) => void;
+}
 
 const QUICK_PROMPTS = [
   { label: '排查代码报错', text: '帮我整理一套前端 Bug 排查步骤' },
   { label: '拆解今日任务', text: '把一个复杂的重构任务拆解成可执行计划' },
-  { label: '测试诚实认怂', text: '查一下今天最新股价和实时天气' },
+  { label: '测试诚实说明', text: '查一下今天最新股价和实时天气' },
   { label: '核对约稿色卡', text: '帮我列出给画师的约稿核心配色锚点' },
 ];
 
 /**
- * 03 WORKBENCH · 小小优等生工作台
- * 左栏：localStorage 持久化待办清单 + 3 套归档模板一键复制
- * 右栏：「小小优等生」对话便签区（结构化拆解 + 知识盲区呆毛耷拉诚实认怂 + 外部 LLM API 预留接口）
+ * 03 WORKBENCH · 书桌工作台
+ * 左栏：与首屏专注计时器双向同步的待办清单 + 3 套归档模板一键复制
+ * 右栏：小小优等生拆解便签（结构化拆解 + 未知事项诚实说明 + 外部 API 预留接口）
  */
-export default function WorkbenchSection() {
-  const [tasks, setTasks] = useState<DeskTask[]>(() => {
-    try {
-      const saved = localStorage.getItem(TASKS_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as DeskTask[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return INITIAL_DESK_TASKS;
-  });
-
+export default function WorkbenchSection({
+  tasks,
+  activeGoalTaskId,
+  onAddTask,
+  onToggleTask,
+  onSetFocusGoalTask,
+  onRemoveTask,
+}: WorkbenchSectionProps) {
   const [newTaskText, setNewTaskText] = useState('');
   const [copiedTplId, setCopiedTplId] = useState<string | null>(null);
   const [expandedTplId, setExpandedTplId] = useState<string>(ARCHIVE_TEMPLATES[0].id);
@@ -48,46 +48,19 @@ export default function WorkbenchSection() {
     {
       id: 'welcome-scholar',
       honestFallback: false,
-      opening: '（自然坐直身子，把横线笔记本摊平在书桌中央）',
-      body: '交给我吧，爸爸。左侧是持久化待办与归档卡模板；右侧可以输入代码报错、任务拆解或约稿核对需求。\n遇到超出离线本地知识范围的实时外部信息时，源源会让呆毛耷拉下来诚实说明，绝不瞎编。',
-      closing: '代码层已预留 VITE_LINGYUAN_API_URL 外部大模型接口，随时可无缝接入。',
+      opening: '先把要做的事列清楚，再动手。',
+      body: '左栏待办与首屏「小小优等生」专注目标双向同步；右栏可以直接问代码排查步骤、任务拆解或约稿锚点。\n遇到需要联网查证的实时数据，我会直接说查不到，不会编数字。',
+      closing: '环境变量预留了 VITE_LINGYUAN_API_URL，接上接口就能直接连外部模型。',
       timestamp: 'READY',
     },
   ]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
-    } catch {
-      // ignore storage errors
-    }
-  }, [tasks]);
 
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = newTaskText.trim();
     if (!cleaned) return;
-    setTasks((prev) => [
-      { id: `task-${Date.now()}`, text: cleaned, done: false, priority: 'normal' },
-      ...prev,
-    ]);
+    onAddTask(cleaned);
     setNewTaskText('');
-  };
-
-  const toggleTask = (id: string) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
-  };
-
-  const togglePriority = (id: string) => {
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === id ? { ...t, priority: t.priority === 'focus' ? 'normal' : 'focus' } : t
-      )
-    );
-  };
-
-  const removeTask = (id: string) => {
-    setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
   const copyTemplate = async (id: string, body: string) => {
@@ -122,13 +95,13 @@ export default function WorkbenchSection() {
     >
       <EditorialSectionHeader
         index="03"
-        spacedEn="W O R K B E N C H"
+        spacedEn="WORKBENCH"
         zhTitle="书桌工作台"
-        metaTag="SCHOLAR MODE · TASK & ANTI-HALLUCINATION"
+        subtitle="待办清单、归档模板与问题拆解"
       />
 
       <div className="grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
-        {/* 左栏：持久化待办清单 + 归档模板 */}
+        {/* 左栏：双向同步待办清单 + 归档模板 */}
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -159,61 +132,64 @@ export default function WorkbenchSection() {
               <button
                 type="submit"
                 disabled={!newTaskText.trim()}
-                className="border-b border-ink pb-1 text-xs tracking-[0.18em] text-ink transition-colors hover:border-cobalt hover:text-cobalt disabled:opacity-35"
+                className="whitespace-nowrap border-b border-ink pb-1 text-xs tracking-[0.18em] text-ink transition-colors hover:border-cobalt hover:text-cobalt disabled:opacity-35"
               >
                 + 记入
               </button>
             </form>
 
             <ul className="mt-4 divide-y divide-hairline border-b border-hairline">
-              {tasks.map((task) => (
-                <li key={task.id} className="group flex items-start justify-between gap-3 py-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleTask(task.id)}
-                    className="flex flex-1 items-start gap-3 text-left"
-                  >
-                    <span
-                      className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center border transition-colors ${
-                        task.done
-                          ? 'border-cobalt bg-cobalt text-canvas'
-                          : 'border-hairline-strong'
-                      }`}
+              {tasks.map((task) => {
+                const isActiveGoal = task.id === activeGoalTaskId;
+                return (
+                  <li key={task.id} className="group flex items-start justify-between gap-3 py-3">
+                    <button
+                      type="button"
+                      onClick={() => onToggleTask(task.id)}
+                      className="flex flex-1 items-start gap-3 text-left"
                     >
-                      {task.done && <CheckHairline className="h-2.5 w-2.5" />}
-                    </span>
-                    <span
-                      className={`text-[13px] leading-6 transition-colors ${
-                        task.done ? 'text-ink-faint line-through' : 'text-ink-secondary'
-                      }`}
-                    >
-                      {task.text}
-                    </span>
-                  </button>
+                      <span
+                        className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center border transition-colors ${
+                          task.done
+                            ? 'border-cobalt bg-cobalt text-canvas'
+                            : 'border-hairline-strong'
+                        }`}
+                      >
+                        {task.done && <CheckHairline className="h-2.5 w-2.5" />}
+                      </span>
+                      <span
+                        className={`text-[13px] leading-6 transition-colors ${
+                          task.done ? 'text-ink-faint line-through' : 'text-ink-secondary'
+                        }`}
+                      >
+                        {task.text}
+                      </span>
+                    </button>
 
-                  <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => togglePriority(task.id)}
-                      className={`font-mono text-[10px] tracking-[0.14em] transition-colors ${
-                        task.priority === 'focus'
-                          ? 'text-nebula'
-                          : 'text-ink-faint hover:text-ink'
-                      }`}
-                    >
-                      {task.priority === 'focus' ? '重点' : '普通'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeTask(task.id)}
-                      aria-label={`删除待办：${task.text}`}
-                      className="text-ink-faint opacity-50 transition-opacity hover:text-ink group-hover:opacity-100"
-                    >
-                      <CloseHairline className="h-3 w-3" />
-                    </button>
-                  </div>
-                </li>
-              ))}
+                    <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => onSetFocusGoalTask(task.id)}
+                        className={`whitespace-nowrap font-mono text-[10px] tracking-[0.12em] transition-colors ${
+                          isActiveGoal
+                            ? 'border-b border-nebula text-nebula'
+                            : 'text-ink-faint hover:text-ink'
+                        }`}
+                      >
+                        {isActiveGoal ? '本轮目标' : '设为本轮'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveTask(task.id)}
+                        aria-label={`删除待办：${task.text}`}
+                        className="text-ink-faint opacity-50 transition-opacity hover:text-ink group-hover:opacity-100"
+                      >
+                        <CloseHairline className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
@@ -248,7 +224,7 @@ export default function WorkbenchSection() {
 
                       <button
                         type="button"
-                        onClick={() => copyTemplate(tpl.id, tpl.body)}
+                        onClick={() => void copyTemplate(tpl.id, tpl.body)}
                         className="inline-flex shrink-0 items-center gap-1.5 border border-hairline px-2.5 py-1 font-mono text-[10px] tracking-[0.14em] text-ink-secondary transition-colors hover:border-ink hover:text-ink"
                       >
                         {copied ? (
@@ -277,7 +253,7 @@ export default function WorkbenchSection() {
           </div>
         </motion.div>
 
-        {/* 右栏：「小小优等生」对话便签区 */}
+        {/* 右栏：小小优等生拆解便签 */}
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -290,11 +266,10 @@ export default function WorkbenchSection() {
               小小优等生 · 拆解便签
             </h3>
             <span className="font-mono text-[10px] tracking-[0.18em] text-ink-faint">
-              STRICT FACTUALITY · API READY
+              OFFLINE DEMO · API READY
             </span>
           </div>
 
-          {/* 快捷提问细线触发项 */}
           <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
             <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-faint">
               试问：
@@ -311,7 +286,6 @@ export default function WorkbenchSection() {
             ))}
           </div>
 
-          {/* 横线输入框 */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -323,7 +297,7 @@ export default function WorkbenchSection() {
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="输入报错思路、任务拆解，或故意问一个实时天气/股价测试诚实认怂……"
+              placeholder="输入报错思路、任务拆解，或问实时天气/股价测试未知项说明……"
               aria-label="向小小优等生提问"
               className="flex-1 border-b border-hairline-strong bg-transparent pb-2 text-sm text-ink placeholder:text-ink-faint focus:border-nebula focus:outline-none"
             />
@@ -336,7 +310,6 @@ export default function WorkbenchSection() {
             </button>
           </form>
 
-          {/* 便签回复流 */}
           <div className="mt-8 divide-y divide-hairline border-t border-hairline">
             {replies.map((reply) => (
               <article key={reply.id} className="py-6">
@@ -349,17 +322,17 @@ export default function WorkbenchSection() {
                         reply.honestFallback ? 'text-blush' : 'text-cobalt'
                       }`}
                     >
-                      {reply.honestFallback ? 'HONEST FALLBACK · 诚实认怂' : 'SCHOLAR ANALYSIS'}
+                      {reply.honestFallback ? 'UNVERIFIED · 诚实说明' : 'SCHOLAR NOTES'}
                     </span>
                   </div>
                   <span className="font-mono text-[10px] text-ink-faint">{reply.timestamp}</span>
                 </div>
 
-                <p className="mt-2.5 text-xs italic text-ink-muted">{reply.opening}</p>
+                <p className="mt-2.5 font-mincho text-xs text-ink">{reply.opening}</p>
                 <div className="mt-3 whitespace-pre-line border-l border-hairline-strong pl-4 text-[13px] leading-7 text-ink-secondary">
                   {reply.body}
                 </div>
-                <p className="mt-3 font-mincho text-xs tracking-[0.08em] text-ink-muted">
+                <p className="mt-3 font-mincho text-xs tracking-[0.06em] text-ink-muted">
                   “{reply.closing}”
                 </p>
               </article>

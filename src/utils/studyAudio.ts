@@ -274,3 +274,60 @@ export function disposeStudyAudio(): void {
   for (const voice of owner.voices) release(owner, voice);
   close(owner);
 }
+
+/**
+ * 专注计时归零时使用原生 Web Audio API 合成一声清脆轻柔的双音桌面铃声（不依赖任何外部音频文件）。
+ */
+export function playFocusChime(): void {
+  if (typeof window === 'undefined') return;
+  const AudioContextClass =
+    window.AudioContext ??
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextClass) return;
+
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioContextClass();
+  } catch {
+    return;
+  }
+
+  const now = ctx.currentTime + 0.02;
+  const notes = [
+    { freq: 659.25, delay: 0, duration: 1.05, peak: 0.11 }, // E5
+    { freq: 987.77, delay: 0.16, duration: 1.25, peak: 0.09 }, // B5
+  ];
+
+  notes.forEach(({ freq, delay, duration, peak }) => {
+    const osc = ctx.createOscillator();
+    const harmonic = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const harmonicGain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now + delay);
+
+    harmonic.type = 'triangle';
+    harmonic.frequency.setValueAtTime(freq * 2, now + delay);
+    harmonicGain.gain.setValueAtTime(0.18, now + delay);
+
+    gain.gain.setValueAtTime(0.0001, now + delay);
+    gain.gain.linearRampToValueAtTime(peak, now + delay + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration);
+
+    osc.connect(gain);
+    harmonic.connect(harmonicGain).connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now + delay);
+    harmonic.start(now + delay);
+    osc.stop(now + delay + duration + 0.04);
+    harmonic.stop(now + delay + duration + 0.04);
+  });
+
+  window.setTimeout(() => {
+    if (ctx.state !== 'closed') {
+      void ctx.close().catch(() => undefined);
+    }
+  }, 1700);
+}
