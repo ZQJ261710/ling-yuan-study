@@ -181,6 +181,13 @@ export interface FocusDailyStats {
   entries: FocusLedgerEntry[];
 }
 
+export function formatPomodoroClock(totalSeconds: number): string {
+  const clamped = Math.max(0, totalSeconds);
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export const POMODORO_SCHEMES: Record<PomodoroSchemeKey, PomodoroSchemeConfig> = {
   '25-5': {
     key: '25-5',
@@ -225,9 +232,9 @@ export const SITE_META = {
  * 视图 A「日常陪伴」专属目录（精准 4 章 00~03：首屏展览、角色档案与互动、深蓝美术馆暗房、书房碎碎念）
  */
 export const SUMMER_HERO_ASSETS = {
-  bg: assetUrl('assets/hero-summer/bg.jpg'),
-  character: assetUrl('assets/hero-summer/character.png'),
-  logo: assetUrl('assets/hero-summer/logo.png'),
+  bg: assetUrl('assets/hero-summer/bg.webp'),
+  character: assetUrl('assets/hero-summer/character.webp'),
+  logo: assetUrl('assets/hero-summer/logo.webp'),
 };
 
 export const COMPANION_SECTIONS: CuratorialSectionMeta[] = [
@@ -237,7 +244,7 @@ export const COMPANION_SECTIONS: CuratorialSectionMeta[] = [
     index: '00',
     enTitle: 'TOP',
     zhTitle: '盛夏铁道首屏',
-    previewSrc: assetUrl('assets/hero-summer/bg.jpg'),
+    previewSrc: assetUrl('assets/hero-summer/bg.webp'),
     whisper: '海风把云吹得很远，站台边的铁道正对着大海。',
     tag: '00 · SUMMER MV',
   },
@@ -267,7 +274,7 @@ export const COMPANION_SECTIONS: CuratorialSectionMeta[] = [
     index: '03',
     enTitle: 'NOTES',
     zhTitle: '书房碎碎念',
-    previewSrc: assetUrl('assets/plates/plate-lamp.png'),
+    previewSrc: assetUrl('assets/plates/plate-lamp.webp'),
     whisper: '日常杂记、学习笔记，还有桌角收起来的纸条。',
     tag: 'CHRONICLE & NOTES',
   },
@@ -283,7 +290,7 @@ export const SCHOLAR_SECTIONS: CuratorialSectionMeta[] = [
     index: '00',
     enTitle: 'FOCUS STAGE',
     zhTitle: '番茄钟专注舞台',
-    previewSrc: assetUrl('assets/plates/plate-study.png'),
+    previewSrc: assetUrl('assets/plates/plate-study.webp'),
     whisper: '各自忙手上的事，时间到了我会叫你。',
     tag: 'POMODORO STUDIO',
   },
@@ -293,7 +300,7 @@ export const SCHOLAR_SECTIONS: CuratorialSectionMeta[] = [
     index: '01',
     enTitle: 'WORKBENCH',
     zhTitle: '任务清单与专注账本',
-    previewSrc: assetUrl('assets/plates/plate-study.png'),
+    previewSrc: assetUrl('assets/plates/plate-study.webp'),
     whisper: '每跑完一轮专注，就在对应任务旁边点一枚墨点。',
     tag: 'TASKS & LEDGER',
   },
@@ -303,7 +310,7 @@ export const SCHOLAR_SECTIONS: CuratorialSectionMeta[] = [
     index: '02',
     enTitle: 'PRACTICE',
     zhTitle: '每日一题与短休抽题',
-    previewSrc: assetUrl('assets/plates/plate-study.png'),
+    previewSrc: assetUrl('assets/plates/plate-study.webp'),
     whisper: '歇五分钟的间隙，顺手换一道短题换换脑子。',
     tag: '14 LOGIC PUZZLES',
   },
@@ -325,10 +332,10 @@ export const AMBIENT_SOUND_LABELS: Record<AmbientSoundKey, string> = {
  * ============================================================================
  * 首页 3 张主画片资产与独立交互锚点坐标（无痛替换指南）
  * ----------------------------------------------------------------------------
- * 1. 直接同名替换 `public/assets/plates/` 下的 PNG 即可完成换图（不内联打包）：
- *    - `plate-afternoon.png` (日常陪伴 · 午后/余晖)
- *    - `plate-study.png`     (小小优等生 · 全天候专注态)
- *    - `plate-lamp.png`      (日常陪伴 · 台灯夜色)
+ * 1. 直接同名替换 `public/assets/plates/` 下的 WebP 即可完成换图（不内联打包）：
+ *    - `plate-afternoon.webp` (日常陪伴 · 午后/余晖)
+ *    - `plate-study.webp`     (小小优等生 · 全天候专注态)
+ *    - `plate-lamp.webp`      (日常陪伴 · 台灯夜色)
  * 2. 换图后微调下方每张画片 `hotspots` 百分比坐标（严格避开人物五官与垂耳兔脸部）：
  *    - `x`: 距离画片左边缘百分比 (0 ~ 100)
  *    - `y`: 距离画片顶边缘百分比 (0 ~ 100)
@@ -340,7 +347,7 @@ export const HOME_PLATES: Record<PlateKey, HomePlateConfig> = {
     code: '01',
     shortLabel: '午后',
     caption: '午后窗边 · 怀抱垂耳兔',
-    src: assetUrl('assets/plates/plate-afternoon.png'),
+    src: assetUrl('assets/plates/plate-afternoon.webp'),
     alt: '象牙白纸面窗景下，银白长直发的零源微微抬头，怀抱米白色垂耳兔',
     hotspots: {
       ahoge: { x: 60, y: 12, label: '呆毛' },
@@ -353,7 +360,7 @@ export const HOME_PLATES: Record<PlateKey, HomePlateConfig> = {
     code: '02',
     shortLabel: '专注',
     caption: '书桌执笔 · 小小优等生',
-    src: assetUrl('assets/plates/plate-study.png'),
+    src: assetUrl('assets/plates/plate-study.webp'),
     alt: '零源坐在书桌前低头用钢笔写字，米白垂耳兔靠在左侧书堆旁',
     hotspots: {
       ahoge: { x: 54, y: 24, label: '呆毛' },
@@ -366,7 +373,7 @@ export const HOME_PLATES: Record<PlateKey, HomePlateConfig> = {
     code: '03',
     shortLabel: '台灯',
     caption: '台灯桌边 · 夜晚陪伴',
-    src: assetUrl('assets/plates/plate-lamp.png'),
+    src: assetUrl('assets/plates/plate-lamp.webp'),
     alt: '黄铜小台灯旁，零源托腮微困，米白垂耳兔靠在身侧',
     hotspots: {
       ahoge: { x: 40, y: 26, label: '呆毛' },
