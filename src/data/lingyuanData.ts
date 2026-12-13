@@ -224,16 +224,22 @@ export const SITE_META = {
 /**
  * 视图 A「日常陪伴」专属目录（精准 4 章 00~03：首屏展览、角色档案与互动、深蓝美术馆暗房、书房碎碎念）
  */
+export const SUMMER_HERO_ASSETS = {
+  bg: assetUrl('assets/hero-summer/bg.jpg'),
+  character: assetUrl('assets/hero-summer/character.png'),
+  logo: assetUrl('assets/hero-summer/logo.png'),
+};
+
 export const COMPANION_SECTIONS: CuratorialSectionMeta[] = [
   {
     id: 'top',
     view: 'companion',
     index: '00',
     enTitle: 'TOP',
-    zhTitle: '展览首屏',
-    previewSrc: assetUrl('assets/plates/plate-afternoon.png'),
-    whisper: '窗台晒暖了，今天的字比昨天整齐。',
-    tag: 'EXHIBITION 01',
+    zhTitle: '盛夏铁道首屏',
+    previewSrc: assetUrl('assets/hero-summer/bg.jpg'),
+    whisper: '海风把云吹得很远，站台边的铁道正对着大海。',
+    tag: '00 · SUMMER MV',
   },
   {
     id: 'study',
