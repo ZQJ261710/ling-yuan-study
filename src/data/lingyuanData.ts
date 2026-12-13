@@ -31,6 +31,9 @@ export interface PomodoroSchemeConfig {
 
 export interface FocusLedgerEntry {
   id: string;
+  taskId?: string;
+  startedAt?: string;
+  completedAt?: string;
   startTime: string;
   endTime: string;
   minutes: number;
@@ -156,6 +159,7 @@ export interface ArchiveTemplate {
 
 export interface DeskTask {
   id: string;
+  substeps?: string[];
   text: string;
   done: boolean;
   priority: 'normal' | 'focus';

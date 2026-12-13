@@ -1,0 +1,136 @@
+"""Run against a temporary SQLite database and a real, local single-process Uvicorn."""
+import json
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import httpx
+
+ROOT = Path(__file__).resolve().parent
+PORT = int(os.getenv("CHECK_PORT", "8000"))
+URL = f"http://127.0.0.1:{PORT}/api"
+PASSWORD = secrets.token_urlsafe(18)
+
+
+class FakeProvider(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        assert self.path == "/v1/chat/completions"
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert self.headers["Authorization"] == "Bearer mock"
+        if request["model"] == "slow":
+            time.sleep(.5)
+            return
+        answer = json.dumps({"choices": [{"message": {"content": "从第三页接着读吧。"}}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(answer)
+
+
+def check(client, config):
+    def call(path, body=None, token="", status=200, method=None):
+        response = client.request(method or ("POST" if body is not None else "GET"), URL + path,
+                                  json=body, headers={"Authorization": "Bearer " + token} if token else {})
+        assert response.status_code == status, (path, response.status_code, response.text[:200])
+        return response.json()
+
+    call("/auth/me", status=401)
+    def register(name, invite="friends", status=200):
+        return call("/auth/register", {"username": name, "nickname": name, "password": PASSWORD,
+                                      "invite_code": invite}, status=status)
+
+    register("friend-a", "wrong", 403)
+    a, b = [register(n)["access_token"] for n in ("friend-a", "friend-b")]
+    register("friend-a", status=409)
+    call("/auth/login", {"username": "friend-a", "password": PASSWORD})
+    print("PASS invite / auth", flush=True)
+    for token, name in [(a, "英语阅读"), (b, "数学练习")]:
+        call("/tasks", {"id": "same", "title": name}, token)
+        session = {"id": "round", "task_id": "same", "duration_minutes": 25}
+        assert call("/sessions", session, token)["inserted"]
+        assert not call("/sessions", session, token)["inserted"]
+        assert call("/tasks", token=token)[0]["pomodoro_dots"] == 1
+        assert call("/sessions", token=token)["stats"]["total_minutes"] == 25
+        for path, body in [("/ai/greeting?local_hour=9", None),
+                           ("/ai/breakdown", {"task_id": "same", "title": name}),
+                           ("/ai/session-feedback", {"session_id": "round"})]:
+            result = call(path, body, token)
+            assert result["source"] == "fallback"
+        assert call("/ai/greeting?local_hour=9", token=token)["cached"]
+        assert len(call("/tasks", token=token)[0]["substeps"]) == 3
+        for _ in range(20):
+            if name in call("/memory", token=token)["recent_context"]:
+                break
+            time.sleep(.05)
+        else:
+            raise AssertionError("background memory")
+    assert "数学" not in str(call("/memory", token=a))
+    call("/memory", {"clear": True}, a, method="PATCH")
+    assert not any(call("/memory", token=a).values())
+    assert "数学" in call("/memory", token=b)["recent_context"]
+    call("/tasks", {"id": "private", "title": "仅 A"}, a)
+    call("/tasks/private", {"status": "done"}, b, 404, "PATCH")
+    call("/tasks/private", token=b, status=404, method="DELETE")
+    call("/sessions", {"task_id": "private", "duration_minutes": 25}, b, 404)
+    call("/ai/breakdown", {"task_id": "private", "title": "仅 A"}, b, 404)
+    snap = {"tasks": [{"id": "guest", "title": "整理笔记", "pomodoro_dots": 1}],
+            "sessions": [{"id": "legacy", "duration_minutes": 50, "task_id": "guest", "mode": "50-10"}]}
+    for _ in range(2):
+        data = call("/sync/merge", snap, a)
+        assert data["stats"]["total_minutes"] == 75
+        assert data["tasks"][0]["pomodoro_dots"] == 1
+    assert len(call("/tasks", token=b)) == 1
+    call("/auth/preferences", {"scheme": "50-10"}, a, method="PATCH")
+    assert call("/sync/merge", {"today_only": True, "preferences": {}}, a)["user"]["preferences"]["scheme"] == "50-10"
+    assert not call("/auth/me", token=b)["preferences"]
+    print("PASS isolation / idempotent merge / fallback / memory", flush=True)
+    with ThreadingHTTPServer(("127.0.0.1", 0), FakeProvider) as provider:
+        threading.Thread(target=provider.serve_forever, daemon=True).start()
+        config.write_text(f"LLM_API_KEY=mock\nLLM_BASE_URL=http://127.0.0.1:{provider.server_port}/v1\n"
+                          "LLM_MODEL=mock\nAI_DAILY_LIMIT_PER_USER=1\n", encoding="utf-8")
+        assert call("/ai/greeting?local_hour=13", token=a)["source"] == "llm"
+        assert call("/ai/greeting?local_hour=14", token=a)["cached"]
+        assert call("/ai/greeting?local_hour=20", token=a)["source"] == "fallback"
+        config.write_text(config.read_text(encoding="utf-8").replace("MODEL=mock", "MODEL=slow")
+                          + "LLM_TIMEOUT_SECONDS=0.1\n", encoding="utf-8")
+        assert call("/ai/greeting?local_hour=20", token=b)["source"] == "fallback"
+        provider.shutdown()
+    print("PASS hot reload / quota / timeout", flush=True)
+
+
+if __name__ == "__main__":
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", PORT))
+    with tempfile.TemporaryDirectory(dir=ROOT) as folder, httpx.Client(timeout=30, trust_env=False) as client:
+        config = Path(folder) / ".env"
+        config.write_text("INVITE_CODE=friends\nLLM_API_KEY=\n", encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("LLM_", "AI_DAILY", "INVITE_CODE", "JWT_SECRET"))}
+        env.update(LINGYUAN_DATA_DIR=folder, LINGYUAN_ENV=str(config))
+        proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(PORT),
+                                "--no-access-log"], cwd=ROOT, env=env)
+        try:
+            for _ in range(600):
+                if proc.poll() is not None:
+                    raise RuntimeError("API did not start")
+                try:
+                    if client.get(URL + "/health").is_success:
+                        break
+                except httpx.ConnectError:
+                    pass
+                time.sleep(.1)
+            else:
+                raise RuntimeError("startup timeout")
+            check(client, config)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=15)

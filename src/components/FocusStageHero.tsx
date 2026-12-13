@@ -50,6 +50,7 @@ export interface PomodoroControllerProps {
 }
 
 interface FocusStageHeroProps extends PomodoroControllerProps {
+  cloud: import('../hooks/useStudyCloud').StudyCloud;
   timeOfDay: TimeOfDay;
   pureMode: boolean;
   onTogglePureMode: () => void;
@@ -65,6 +66,7 @@ const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
  * - 右栏（52%）：博物馆无酸卡纸装裱 plate-study.png + 裁切十字微标 + 错位深钴蓝展签 + 3 层 rAF 视差
  */
 export default function FocusStageHero({
+  cloud,
   timeOfDay,
   pureMode,
   scheme,
@@ -242,6 +244,17 @@ export default function FocusStageHero({
                 >
                   今日 {String(stats.sessions).padStart(2, '0')} 轮 ·{' '}
                   {String(stats.totalMinutes).padStart(2, '0')} MIN →
+                </button>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => cloud.setDrawer(true)}
+                  className="ink-link-underline inline-flex max-w-[10em] items-center gap-1.5 font-mincho text-[12px] tracking-[.1em] text-cobalt"
+                >
+                  {cloud.account && (
+                    <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${timeOfDay === 'night' ? 'bg-ink' : 'bg-current'} ${cloud.online ? '' : 'opacity-30'}`} />
+                  )}
+                  <span className="truncate">{cloud.account?.user.nickname ?? '云端档案'}</span>
                 </button>
               </div>
 

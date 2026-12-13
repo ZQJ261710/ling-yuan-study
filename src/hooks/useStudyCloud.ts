@@ -1,0 +1,276 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getTodayDateKey, type DeskTask, type FocusLedgerEntry } from '../data/lingyuanData';
+import {
+  api, apiBase, authKey, cacheKey, changeTasks, CloudError, emptySpace, emptyStats,
+  fromSnapshot, guestSpace, importGuest, offset, read, rolloverGuest, saveGuest, toSession, write,
+  type Memory, type Passport, type Preferences, type Snapshot, type Workspace,
+} from '../utils/studyCloud';
+
+const mergePath = () => '/sync/merge?tz_offset=' + offset();
+const offline = '已保存在本机，连接恢复后会继续同步。';
+const hasChanges = (space: Workspace) => Object.values(space.pending).some(value => Object.keys(value).length);
+
+function restore(passport: Passport | null) {
+  if (!passport) return guestSpace();
+  const space = read(cacheKey(passport.user.id), emptySpace());
+  if (space.stats.date !== getTodayDateKey()) space.stats = emptyStats();
+  return space;
+}
+
+export function useStudyCloud(scholar: boolean) {
+  const [account, setAccount] = useState<Passport | null>(() => apiBase ? read(authKey, null) : null);
+  const [space, setSpace] = useState(() => restore(account));
+  const [message, setMessage] = useState('');
+  const [online, setOnline] = useState(false);
+  const [line, setLine] = useState<{ kind: 'greeting' | 'feedback'; text: string } | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [memory, setMemory] = useState<Memory | null>(null);
+  const current = useRef(space);
+  const owner = useRef(account);
+  const inFlight = useRef<Promise<boolean> | null>(null);
+  const speaking = useRef(false);
+  const sequence = useRef(0);
+
+  const save = useCallback((value: Workspace) => {
+    current.current = value;
+    setSpace(value);
+    if (owner.current) write(cacheKey(owner.current.user.id), value);
+    else saveGuest(value);
+  }, []);
+
+  const switchAccount = useCallback((next: Passport | null, value: Workspace, fromOtherTab = false) => {
+    sequence.current++;
+    inFlight.current = null;
+    speaking.current = false;
+    owner.current = next;
+    setAccount(next);
+    setLine(null);
+    setMemory(null);
+    setOnline(!!next);
+    if (fromOtherTab) {
+      current.current = value;
+      setSpace(value);
+    } else {
+      save(value);
+      write(authKey, next);
+    }
+  }, [save]);
+
+  const fail = useCallback((auth: Passport, err: unknown) => {
+    if (owner.current !== auth) return;
+    if (err instanceof CloudError && err.status === 401) {
+      switchAccount(null, guestSpace());
+      setMessage('登录已过期，请重新登录原账号同步本机记录。');
+    } else {
+      setOnline(false);
+      setMessage(offline);
+    }
+  }, [switchAccount]);
+
+  // 所有网络响应均校验账号；网络等待期间的本地编辑由下一批重放，不用旧快照覆盖。
+  const flush = useCallback((): Promise<boolean> => {
+    const auth = owner.current;
+    if (!auth) return Promise.resolve(false);
+    if (inFlight.current) return inFlight.current;
+    const run = async () => {
+      try {
+        while (owner.current === auth) {
+          const before = current.current;
+          const result = await api<Snapshot>(mergePath(), auth.access_token,
+            { ...before.pending, guest: false, today_only: true });
+          if (owner.current !== auth) return false;
+          if (before.pending !== current.current.pending) continue;
+          save({ ...fromSnapshot(result), feedback: current.current.feedback });
+          setOnline(true);
+          setMessage(old => old === offline ? '已同步。' : old);
+          return true;
+        }
+      } catch (err) { fail(auth, err); }
+      return false;
+    };
+    inFlight.current = run().finally(() => {
+      if (owner.current === auth) inFlight.current = null;
+    });
+    return inFlight.current;
+  }, [fail, save]);
+
+  const refreshMemory = useCallback(async () => {
+    const auth = owner.current;
+    if (!auth) return;
+    try {
+      const result = await api<Memory>('/memory', auth.access_token);
+      if (auth === owner.current) setMemory(result);
+    } catch (err) { fail(auth, err); }
+  }, [fail]);
+
+  const sync = useCallback(async (manual = false) => {
+    const auth = owner.current;
+    if (!auth || !(await flush()) || auth !== owner.current) return;
+    if (manual) {
+      setMessage('已同步任务和专注记录。');
+      await refreshMemory();
+    }
+    if (speaking.current) return;
+    speaking.current = true;
+    try {
+      while (auth === owner.current && current.current.feedback.length) {
+        const id = current.current.feedback[0];
+        const turn = ++sequence.current;
+        const result = await api<{ text: string }>('/ai/session-feedback', auth.access_token, { session_id: id });
+        if (auth !== owner.current) return;
+        if (turn === sequence.current) setLine({ kind: 'feedback', text: result.text });
+        save({ ...current.current, feedback: current.current.feedback.filter(key => key !== id) });
+      }
+    } catch (err) { fail(auth, err); }
+    finally { if (owner.current === auth) speaking.current = false; }
+  }, [fail, flush, refreshMemory, save]);
+
+  const authenticate = async (register: boolean, data: Record<string, string>) => {
+    const auth = await api<Passport>(register ? '/auth/register' : '/auth/login', '', data);
+    // 合并成功后才交接游客空间。请求失败时原始本地数据仍在。
+    let before: Workspace;
+    let snapshot: Snapshot;
+    do {
+      before = current.current;
+      snapshot = await api<Snapshot>(mergePath(), auth.access_token, importGuest(before));
+    } while (before !== current.current && !owner.current);
+    if (owner.current) return;
+    const saved = restore(auth);
+    saveGuest(emptySpace());
+    switchAccount(auth, hasChanges(saved) || saved.feedback.length ? saved : fromSnapshot(snapshot));
+    setMessage('档案已连接，本机待办与专注记录已合并。');
+  };
+
+  const logout = () => {
+    const pending = hasChanges(current.current);
+    switchAccount(null, guestSpace());
+    setMessage(pending ? '已退出。未同步的改动将在原账号下次登录后继续上传。' : '已退出，当前使用本机档案。');
+  };
+
+  useEffect(() => {
+    if (!apiBase) return;
+    const changed = (event: StorageEvent) => {
+      if (event.key !== authKey && event.key !== null) return;
+      const next = read<Passport | null>(authKey, null);
+      if (next?.access_token === owner.current?.access_token) return;
+      setDrawer(false);
+      setMessage('');
+      switchAccount(next, restore(next), true);
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, [switchAccount]);
+
+  useEffect(() => {
+    if (!drawer) setMessage(old => old === offline ? old : '');
+  }, [drawer]);
+
+  useEffect(() => {
+    const clock = window.setInterval(() => {
+      if (current.current.stats.date !== getTodayDateKey()) {
+        save(owner.current ? { ...current.current, stats: emptyStats() } : rolloverGuest(current.current));
+        void sync();
+      }
+    }, 30000);
+    return () => window.clearInterval(clock);
+  }, [sync, save]);
+
+  useEffect(() => {
+    if (!account || !hasChanges(space)) return;
+    const timer = window.setTimeout(() => void sync(), 280);
+    return () => window.clearTimeout(timer);
+  }, [account, space.pending, sync]);
+
+  useEffect(() => {
+    if (!account) return;
+    const resume = () => { if (!document.hidden) void sync(); };
+    window.addEventListener('online', resume);
+    document.addEventListener('visibilitychange', resume);
+    const timer = window.setInterval(resume, 90000);
+    return () => {
+      window.removeEventListener('online', resume);
+      document.removeEventListener('visibilitychange', resume);
+      window.clearInterval(timer);
+    };
+  }, [account, sync]);
+
+  useEffect(() => {
+    if (!scholar || !account) return;
+    const turn = ++sequence.current;
+    let cancelled = false;
+    void (async () => {
+      if (!(await flush()) || cancelled || account !== owner.current) return;
+      if (current.current.feedback.length) { void sync(); return; }
+      try {
+        const result = await api<{ text: string }>('/ai/greeting?local_hour=' + new Date().getHours() +
+          '&tz_offset=' + offset(), account.access_token);
+        if (!cancelled && turn === sequence.current) setLine({ kind: 'greeting', text: result.text });
+      } catch { /* 继续显示本地短句 */ }
+    })();
+    return () => { cancelled = true; };
+  }, [account, scholar, flush, sync]);
+
+  useEffect(() => { if (drawer && account) void refreshMemory(); }, [account, drawer, refreshMemory]);
+
+  const setTasks = useCallback((update: (tasks: DeskTask[]) => DeskTask[]) => {
+    const value = current.current;
+    const tasks = update(value.tasks);
+    save(owner.current ? changeTasks(value, tasks) : { ...value, tasks });
+  }, [save]);
+
+  const finish = useCallback((entry: FocusLedgerEntry) => {
+    const value = owner.current ? current.current : rolloverGuest(current.current);
+    const base = value.stats.date === getTodayDateKey() ? value.stats : emptyStats();
+    if (base.entries.some(e => e.id === entry.id)) return;
+    const stats = { ...base, entries: [entry, ...base.entries], sessions: base.sessions + 1,
+      totalMinutes: base.totalMinutes + entry.minutes };
+    const tasks = value.tasks.map(t => t.id === entry.taskId ? { ...t, pomodoros: t.pomodoros + 1 } : t);
+    setLine(null);
+    sequence.current++;
+    if (!owner.current) { save({ ...value, tasks, stats }); return; }
+    save({ ...value, tasks, stats, feedback: [...value.feedback, entry.id],
+      pending: { ...value.pending, sessions: [...value.pending.sessions, toSession(entry, stats.date, entry.taskId)] } });
+    void sync();
+  }, [save, sync]);
+
+  const prefer = useCallback((patch: Preferences) => {
+    if (!owner.current) return;
+    const value = current.current;
+    save({ ...value, preferences: { ...value.preferences, ...patch },
+      pending: { ...value.pending, preferences: { ...value.pending.preferences, ...patch } } });
+  }, [save]);
+
+  const breakdown = async (task: DeskTask) => {
+    const auth = owner.current;
+    if (!auth || !(await flush()) || owner.current !== auth) return;
+    try {
+      const result = await api<{ substeps: string[] }>('/ai/breakdown', auth.access_token,
+        { task_id: task.id, title: task.text });
+      if (owner.current !== auth) return;
+      setTasks(list => list.map(t => t.id === task.id ? { ...t, substeps: result.substeps } : t));
+      return result.substeps;
+    } catch { return; }
+  };
+
+  const editMemory = async (patch: Memory | { clear: true }) => {
+    const auth = owner.current;
+    if (!auth) return false;
+    try {
+      const data = await api<Memory>('/memory', auth.access_token, patch, 'PATCH');
+      if (owner.current !== auth) return false;
+      setMemory(data);
+      setLine(null);
+      sequence.current++;
+      setMessage('clear' in patch ? '记忆已清空。' : '已更新档案备注。');
+      return true;
+    } catch {
+      if (owner.current === auth) setMessage('档案未更新，请连接网络后再试。');
+      return false;
+    }
+  };
+
+  return { account, space, message, online, drawer, setDrawer, memory, editMemory, line,
+    setTasks, finish, prefer, breakdown, authenticate, logout, sync };
+}
+
+export type StudyCloud = ReturnType<typeof useStudyCloud>;

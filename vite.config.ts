@@ -11,6 +11,8 @@ export default defineConfig(({ command, isPreview }) => {
   const isDevServer = command === 'serve' && !isPreview;
   return {
     plugins: [react()],
+    // 静态站点开发服务不对外提供 API 的数据库、密钥或虚拟环境。
+    server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/backend/**'] } },
     base: isDevServer ? '/' : process.env.VITE_BASE_PATH || './',
   };
 });

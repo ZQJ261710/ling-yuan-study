@@ -10,8 +10,14 @@ dist-ssr/
 
 # Environment files
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+.venv/
+
+# Local SQLite databases and sidecar files
+*.db
+*.db-*
+*.db.*
 
 # Logs
 npm-debug.log*

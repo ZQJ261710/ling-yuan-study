@@ -1,9 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStudyCloud } from './hooks/useStudyCloud';
+import { recordId } from './utils/studyCloud';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   COMPANION_SECTIONS,
   DESK_PROP_ACTIONS,
-  INITIAL_DESK_TASKS,
   INITIAL_DIALOGUES,
   POMODORO_SCHEMES,
   POMODORO_WHISPERS,
@@ -11,12 +12,10 @@ import {
   craftDadNoteReply,
   formatPomodoroClock,
   getInitialTimeOfDay,
-  getTodayDateKey,
   type AmbientSoundKey,
   type DadNote,
   type DeskItemKey,
   type DeskTask,
-  type FocusDailyStats,
   type FocusLedgerEntry,
   type PomodoroPhase,
   type PomodoroSchemeKey,
@@ -63,8 +62,7 @@ const ImmersiveFocusOverlay = lazy(() => import('./components/ImmersiveFocusOver
 const SecretLetterModal = lazy(() => import('./components/SecretLetterModal'));
 
 const DAD_NOTES_STORAGE_KEY = 'lingyuan_dad_notes_v1';
-const TASKS_STORAGE_KEY = 'lingyuan_desk_tasks_v1';
-const FOCUS_STATS_STORAGE_KEY = 'lingyuan_focus_stats_v1';
+const PassportDrawer = lazy(() => import('./components/PassportDrawer'));
 const DEFAULT_PAGE_TITLE = 'LING YUAN — 零源的书房';
 
 function formatNowHHMM(date: Date = new Date()): string {
@@ -80,48 +78,6 @@ function getPhaseSeconds(scheme: PomodoroSchemeKey, phase: PomodoroPhase): numbe
   if (phase === 'focus') return cfg.focusMinutes * 60;
   if (phase === 'shortBreak') return cfg.shortBreakMinutes * 60;
   return cfg.longBreakMinutes * 60;
-}
-
-function readTodayFocusStats(): FocusDailyStats {
-  const today = getTodayDateKey();
-  try {
-    const raw = localStorage.getItem(FOCUS_STATS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<FocusDailyStats>;
-      if (parsed.date === today) {
-        return {
-          date: today,
-          sessions: typeof parsed.sessions === 'number' ? parsed.sessions : 0,
-          totalMinutes: typeof parsed.totalMinutes === 'number' ? parsed.totalMinutes : 0,
-          entries: Array.isArray(parsed.entries) ? (parsed.entries as FocusLedgerEntry[]) : [],
-        };
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return { date: today, sessions: 0, totalMinutes: 0, entries: [] };
-}
-
-function readStoredTasks(): DeskTask[] {
-  try {
-    const saved = localStorage.getItem(TASKS_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as Partial<DeskTask>[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map((t, i) => ({
-          id: t.id ?? `task-migrated-${i}`,
-          text: t.text ?? '',
-          done: Boolean(t.done),
-          priority: t.priority === 'focus' ? 'focus' : 'normal',
-          pomodoros: typeof t.pomodoros === 'number' ? t.pomodoros : 0,
-        }));
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return INITIAL_DESK_TASKS;
 }
 
 export default function App() {
@@ -170,7 +126,9 @@ export default function App() {
   const [secretIndex, setSecretIndex] = useState(0);
 
   // 桌面端启用 Lenis 阻尼惯性平滑滚动（弹窗/沉浸模式/全屏序幕自动暂停）
-  useLenisScroll(menuOpen || immersiveOpen || secretOpen || prologueOpen);
+  const cloud = useStudyCloud(mode === 'scholar');
+  const { setTasks, finish, prefer, account, space: { tasks, stats: focusStats, preferences } } = cloud;
+  useLenisScroll(menuOpen || immersiveOpen || secretOpen || prologueOpen || cloud.drawer);
 
   // 爸爸的纸条（日常陪伴 01 STUDY ↔ 04 NOTES）
   const [dadNotes, setDadNotes] = useState<DadNote[]>(() => {
@@ -188,19 +146,13 @@ export default function App() {
   const [lastNoteReceipt, setLastNoteReceipt] = useState<DadNote | null>(null);
 
   // 小小优等生：双向同步任务清单 + 四轮番茄钟系统
-  const [tasks, setTasks] = useState<DeskTask[]>(() => readStoredTasks());
-  const [activeTaskId, setActiveTaskId] = useState<string | null>(() => {
-    const initial = readStoredTasks();
-    const firstFocus = initial.find((t) => !t.done && t.priority === 'focus');
-    return firstFocus?.id ?? initial.find((t) => !t.done)?.id ?? initial[0]?.id ?? null;
-  });
-
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const activeTask = useMemo(() => {
     if (activeTaskId) {
       const found = tasks.find((t) => t.id === activeTaskId);
       if (found) return found;
     }
-    return tasks.find((t) => !t.done) ?? tasks[0] ?? null;
+    return tasks.find(t => !t.done && t.priority === 'focus') ?? tasks.find(t => !t.done) ?? tasks[0] ?? null;
   }, [tasks, activeTaskId]);
 
   const [scheme, setScheme] = useState<PomodoroSchemeKey>('25-5');
@@ -213,7 +165,49 @@ export default function App() {
   const [linkedSoundType, setLinkedSoundType] = useState<Exclude<AmbientSoundKey, 'mute'>>('rain');
   const [notifyEnabled, setNotifyEnabled] = useState<boolean>(false);
   const [focusWhisper, setFocusWhisper] = useState<string>(POMODORO_WHISPERS.idle);
-  const [focusStats, setFocusStats] = useState<FocusDailyStats>(() => readTodayFocusStats());
+  const secondsRef = useRef(secondsLeft);
+  secondsRef.current = secondsLeft;
+  const previousAccount = useRef(account);
+  const whisper = cloud.line && (cloud.line.kind === 'greeting'
+    ? phase === 'focus' && focusWhisper === POMODORO_WHISPERS.idle
+    : phase !== 'focus') ? cloud.line.text : focusWhisper;
+
+  useEffect(() => {
+    if (previousAccount.current === account) return;
+    const leavingAccount = !!previousAccount.current;
+    previousAccount.current = account;
+    setActiveTaskId(null);
+    if (!timerRunning || leavingAccount) setFocusWhisper(POMODORO_WHISPERS.idle);
+    if (leavingAccount) {
+      setTimerRunning(false);
+      setScheme('25-5');
+      setPhase('focus');
+      setCycleCompleted(0);
+      setSecondsLeft(getPhaseSeconds('25-5', 'focus'));
+      setAudioLinked(false);
+      setLinkedSoundType('rain');
+      setAmbientSoundState('mute');
+      setAmbientSound('mute');
+      setTimeOfDay(getInitialTimeOfDay());
+    }
+  }, [account, timerRunning]);
+
+  useEffect(() => {
+    if (!account || mode !== 'scholar') return;
+    if (preferences.theme) setTimeOfDay(preferences.theme);
+    if (preferences.audio_linked !== undefined) setAudioLinked(preferences.audio_linked);
+    if (preferences.linked_sound) setLinkedSoundType(preferences.linked_sound);
+    if (!timerRunning && preferences.sound) {
+      setAmbientSoundState(preferences.sound);
+      setAmbientSound(preferences.sound);
+    }
+    if (!timerRunning && phase === 'focus' && preferences.scheme && preferences.scheme !== scheme &&
+        secondsRef.current === getPhaseSeconds(scheme, 'focus')) {
+      setScheme(preferences.scheme);
+      setSecondsLeft(getPhaseSeconds(preferences.scheme, 'focus'));
+    }
+  }, [account, mode, preferences.theme, preferences.scheme, preferences.sound, preferences.audio_linked,
+      preferences.linked_sound, phase, timerRunning, scheme]);
 
   const notifySupported = typeof window !== 'undefined' && 'Notification' in window;
 
@@ -239,7 +233,7 @@ export default function App() {
     activeTask,
   };
 
-  const sessionStartTimeRef = useRef<string>(formatNowHHMM());
+  const sessionStartTimeRef = useRef(new Date());
   const pendingScrollTargetRef = useRef<SectionId | null>(null);
   const propCursorRef = useRef<Record<DeskItemKey, number>>({
     cocoa: 0,
@@ -405,7 +399,7 @@ export default function App() {
   // 快捷键 F 进出沉浸伴学（仅在小小优等生视图且未聚焦输入框时）
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (mode !== 'scholar' || menuOpen || prologueOpen) return;
+      if (mode !== 'scholar' || menuOpen || prologueOpen || cloud.drawer) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key.toLowerCase() !== 'f') return;
       const target = e.target as HTMLElement | null;
@@ -424,7 +418,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, menuOpen, prologueOpen]);
+  }, [mode, menuOpen, prologueOpen, cloud.drawer]);
 
   // 仅在开屏已卸载后记录本次会话，扩幕中途刷新仍可重新选择。
   useEffect(() => {
@@ -444,22 +438,6 @@ export default function App() {
       // ignore
     }
   }, [dadNotes]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
-    } catch {
-      // ignore
-    }
-  }, [tasks]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(FOCUS_STATS_STORAGE_KEY, JSON.stringify(focusStats));
-    } catch {
-      // ignore
-    }
-  }, [focusStats]);
 
   // 倒计时运行时实时同步浏览器标签页标题
   useEffect(() => {
@@ -485,6 +463,11 @@ export default function App() {
     setAmbientSound(nextSound);
   }, []);
 
+  const changeUserSound = useCallback((sound: AmbientSoundKey) => {
+    handleChangeSound(sound);
+    prefer({ sound });
+  }, [handleChangeSound, prefer]);
+
   const sendOptionalNotification = useCallback((title: string, body: string) => {
     if (
       typeof window !== 'undefined' &&
@@ -504,7 +487,8 @@ export default function App() {
     if (!timerRunning) return;
 
     const interval = window.setInterval(() => {
-      setSecondsLeft((prev) => {
+      // 结算只在真实计时回调执行，避免 StrictMode 重放状态更新造成重复入账。
+      const tick = (prev: number) => {
         if (prev > 1) return prev - 1;
 
         window.clearInterval(interval);
@@ -515,12 +499,14 @@ export default function App() {
           playFocusCompleteChime();
 
           // 记入自然日账本流水 + 给绑定任务 +1 枚深钴蓝墨点
-          const today = getTodayDateKey();
           const endTime = formatNowHHMM();
-          const startTime = sessionStartTimeRef.current || endTime;
+          const startTime = formatNowHHMM(sessionStartTimeRef.current);
           const boundTitle = curr.activeTask?.text ?? '自由专注';
           const newEntry: FocusLedgerEntry = {
-            id: `ledger-${Date.now()}`,
+            id: recordId(),
+            startedAt: sessionStartTimeRef.current.toISOString(),
+            taskId: curr.activeTask?.id,
+            completedAt: new Date().toISOString(),
             startTime,
             endTime,
             minutes: cfg.focusMinutes,
@@ -528,27 +514,7 @@ export default function App() {
             scheme: curr.scheme,
           };
 
-          setFocusStats((prevStats) => {
-            const base =
-              prevStats.date === today
-                ? prevStats
-                : { date: today, sessions: 0, totalMinutes: 0, entries: [] };
-            return {
-              date: today,
-              sessions: base.sessions + 1,
-              totalMinutes: base.totalMinutes + cfg.focusMinutes,
-              entries: [newEntry, ...base.entries],
-            };
-          });
-
-          if (curr.activeTask) {
-            const targetId = curr.activeTask.id;
-            setTasks((prevTasks) =>
-              prevTasks.map((t) =>
-                t.id === targetId ? { ...t, pomodoros: (t.pomodoros ?? 0) + 1 } : t
-              )
-            );
-          }
+          finish(newEntry);
 
           const nextCycle = curr.cycleCompleted + 1;
           const enteringLongBreak = nextCycle >= cfg.cyclesPerLongBreak;
@@ -589,7 +555,7 @@ export default function App() {
         }
 
         if (curr.autoContinue) {
-          sessionStartTimeRef.current = formatNowHHMM();
+          sessionStartTimeRef.current = new Date();
           setFocusWhisper(POMODORO_WHISPERS.focusing);
           if (curr.audioLinked) {
             setAmbientSoundState(curr.linkedSoundType);
@@ -602,11 +568,13 @@ export default function App() {
         }
 
         return cfg.focusMinutes * 60;
-      });
+      };
+      secondsRef.current = tick(secondsRef.current);
+      setSecondsLeft(secondsRef.current);
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [timerRunning, sendOptionalNotification]);
+  }, [timerRunning, phase, sendOptionalNotification, finish]);
 
   const handleGateFrameOpen = useCallback(() => {
     setGateStage((curr) => (curr === 'slit' ? 'frame' : curr));
@@ -708,6 +676,7 @@ export default function App() {
       const applyChange = () => {
         document.documentElement.setAttribute('data-theme', nextTime);
         setTimeOfDay(nextTime);
+        prefer({ theme: nextTime });
         setDialogue(
           nextTime === 'night'
             ? INITIAL_DIALOGUES.companionNight
@@ -719,7 +688,7 @@ export default function App() {
 
       runInkSpreadTransition(applyChange, origin);
     },
-    [timeOfDay]
+    [timeOfDay, prefer]
   );
 
   // 番茄钟操作
@@ -728,6 +697,7 @@ export default function App() {
       if (nextScheme === scheme) return;
       setTimerRunning(false);
       setScheme(nextScheme);
+      prefer({ scheme: nextScheme });
       setPhase('focus');
       setCycleCompleted(0);
       setSecondsLeft(getPhaseSeconds(nextScheme, 'focus'));
@@ -736,7 +706,7 @@ export default function App() {
         handleChangeSound('mute');
       }
     },
-    [scheme, audioLinked, handleChangeSound]
+    [scheme, audioLinked, handleChangeSound, prefer]
   );
 
   const handleToggleRun = useCallback(() => {
@@ -746,7 +716,7 @@ export default function App() {
 
       if (nextRunning) {
         if (phase === 'focus') {
-          sessionStartTimeRef.current = formatNowHHMM();
+          if (secondsRef.current === getPhaseSeconds(scheme, 'focus')) sessionStartTimeRef.current = new Date();
           setFocusWhisper(POMODORO_WHISPERS.focusing);
           if (audioLinked) {
             handleChangeSound(linkedSoundType);
@@ -792,7 +762,7 @@ export default function App() {
         autoContinue ? POMODORO_WHISPERS.focusing : POMODORO_WHISPERS.breakFinished
       );
       if (autoContinue) {
-        sessionStartTimeRef.current = formatNowHHMM();
+        sessionStartTimeRef.current = new Date();
         if (audioLinked) handleChangeSound(linkedSoundType);
       }
       setTimerRunning(autoContinue);
@@ -809,6 +779,7 @@ export default function App() {
   }, [scheme, phase, audioLinked, handleChangeSound]);
 
   const handleToggleAudioLink = useCallback(() => {
+    prefer({ audio_linked: !audioLinked });
     setAudioLinked((prev) => {
       const next = !prev;
       if (next && timerRunning && phase === 'focus') {
@@ -818,9 +789,10 @@ export default function App() {
       }
       return next;
     });
-  }, [timerRunning, phase, linkedSoundType, handleChangeSound]);
+  }, [timerRunning, phase, linkedSoundType, handleChangeSound, prefer, audioLinked]);
 
   const handleCycleLinkedSound = useCallback(() => {
+    prefer({ linked_sound: linkedSoundType === 'rain' ? 'breeze' : 'rain' });
     setLinkedSoundType((prev) => {
       const next = prev === 'rain' ? 'breeze' : 'rain';
       if (audioLinked && timerRunning && phase === 'focus') {
@@ -828,7 +800,7 @@ export default function App() {
       }
       return next;
     });
-  }, [audioLinked, timerRunning, phase, handleChangeSound]);
+  }, [audioLinked, timerRunning, phase, handleChangeSound, prefer, linkedSoundType]);
 
   const handleToggleNotify = useCallback(() => {
     if (!notifySupported) return;
@@ -861,7 +833,7 @@ export default function App() {
         ];
       }
       const created: DeskTask = {
-        id: `task-${Date.now()}`,
+        id: recordId(),
         text: cleaned,
         done: false,
         priority: 'focus',
@@ -877,7 +849,7 @@ export default function App() {
 
   const handleAddTask = useCallback((text: string) => {
     const created: DeskTask = {
-      id: `task-${Date.now()}`,
+      id: recordId(),
       text,
       done: false,
       priority: 'normal',
@@ -948,7 +920,7 @@ export default function App() {
           onStartExpand={handleGateStartExpand}
         />
       )}
-      {!prologueOpen && <CustomInkCursor timeOfDay={timeOfDay} menuOpen={menuOpen} />}
+      {!prologueOpen && !cloud.drawer && <CustomInkCursor timeOfDay={timeOfDay} menuOpen={menuOpen} />}
       <PaperGrainAndLight
         timeOfDay={timeOfDay}
         suppressPaperGrain={mode === 'companion' && overHeroMedia}
@@ -966,7 +938,7 @@ export default function App() {
         isFullscreen={isFullscreen}
         onChangeMode={handleChangeMode}
         onChangeTime={handleChangeTime}
-        onChangeSound={handleChangeSound}
+        onChangeSound={changeUserSound}
         onToggleFullscreen={toggleFullscreen}
         onOpenMenu={() => {
           setMenuMounted(true);
@@ -986,7 +958,7 @@ export default function App() {
             onNavigate={handleNavigate}
             onChangeMode={handleChangeMode}
             onChangeTime={handleChangeTime}
-            onChangeSound={handleChangeSound}
+            onChangeSound={changeUserSound}
           />
         </Suspense>
       )}
@@ -1066,6 +1038,8 @@ export default function App() {
                 }
               >
                 <FocusStageHero
+                  key={account?.user.id ?? 'guest'}
+                  cloud={cloud}
                   timeOfDay={timeOfDay}
                   pureMode={pureMode}
                   scheme={scheme}
@@ -1079,7 +1053,7 @@ export default function App() {
                   linkedSoundType={linkedSoundType}
                   notifyEnabled={notifyEnabled}
                   notifySupported={notifySupported}
-                  whisper={focusWhisper}
+                  whisper={whisper}
                   stats={focusStats}
                   tasks={tasks}
                   activeTask={activeTask}
@@ -1104,6 +1078,8 @@ export default function App() {
                 />
 
                 <WorkbenchSection
+                  key={'work-' + (account?.user.id ?? 'guest')}
+                  onBreakdown={account ? cloud.breakdown : undefined}
                   tasks={tasks}
                   activeTaskId={activeTask?.id ?? null}
                   scheme={scheme}
@@ -1122,6 +1098,9 @@ export default function App() {
           )}
         </AnimatePresence>
       </main>
+      {cloud.drawer && (
+        <Suspense fallback={null}><PassportDrawer cloud={cloud} /></Suspense>
+      )}
 
       {/* 一键「沉浸伴学」全屏视图（首次开启时按需加载） */}
       {immersiveMounted && (
@@ -1136,12 +1115,12 @@ export default function App() {
             secondsLeft={secondsLeft}
             totalSeconds={totalPhaseSeconds}
             running={timerRunning}
-            whisper={focusWhisper}
+            whisper={whisper}
             activeTask={activeTask}
             onToggleRun={handleToggleRun}
             onSkipPhase={handleSkipPhase}
             onChangeTime={handleChangeTime}
-            onChangeSound={handleChangeSound}
+            onChangeSound={changeUserSound}
             onClose={() => setImmersiveOpen(false)}
           />
         </Suspense>

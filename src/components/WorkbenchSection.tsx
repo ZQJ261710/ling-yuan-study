@@ -14,6 +14,7 @@ import { AhogeMoodMark, CheckHairline, CloseHairline, CopyHairline } from './Hai
 import ScrollReveal from './ScrollReveal';
 
 interface WorkbenchSectionProps {
+  onBreakdown?: (task: DeskTask) => Promise<string[] | undefined>;
   tasks: DeskTask[];
   activeTaskId: string | null;
   scheme: PomodoroSchemeKey;
@@ -32,6 +33,7 @@ const SCHOLAR_TEMPLATES = ARCHIVE_TEMPLATES.filter((t) => t.id !== 'tpl-commissi
  * 右栏：按自然日持久化的今日专注流水账本 + 快捷归档模板
  */
 export default function WorkbenchSection({
+  onBreakdown,
   tasks,
   activeTaskId,
   scheme,
@@ -46,7 +48,7 @@ export default function WorkbenchSection({
   const [expandedTplId, setExpandedTplId] = useState<string>('');
 
   const [question, setQuestion] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<'task' | 'question' | null>(null);
   const [breakdownReply, setBreakdownReply] = useState<DeskReply | null>(null);
 
   const activeTask = tasks.find((t) => t.id === activeTaskId) ?? tasks.find((t) => !t.done) ?? null;
@@ -61,14 +63,21 @@ export default function WorkbenchSection({
     setNewTaskText('');
   };
 
-  const handleBreakdownActiveTask = () => {
+  const handleBreakdownActiveTask = async () => {
+    if (loading) return;
     const target = activeTask?.text ?? '';
+    let steps = activeTask?.substeps;
+    if (activeTask && onBreakdown) {
+      setLoading('task');
+      try { steps = (await onBreakdown(activeTask)) ?? steps; }
+      finally { setLoading(null); }
+    }
     const now = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
     setBreakdownReply({
       id: `bd-${Date.now()}`,
       honestFallback: false,
       opening: target ? `围绕「${target}」按三步拆开：` : '先绑定一件待办，再按三步走：',
-      body: buildGoalBreakdownLine(target),
+      body: steps?.length ? steps.map((step, i) => (i + 1) + '. ' + step).join('\n') : buildGoalBreakdownLine(target),
       closing: '每完成一小步就回来勾掉，一轮专注只盯主干。',
       timestamp: now,
     });
@@ -77,13 +86,13 @@ export default function WorkbenchSection({
   const handleAskWorkbench = async (promptText: string) => {
     const cleaned = promptText.trim();
     if (!cleaned || loading) return;
-    setLoading(true);
+    setLoading('question');
     try {
       const res = await askLingYuanDesk(cleaned);
       setBreakdownReply(res);
       setQuestion('');
     } finally {
-      setLoading(false);
+      setLoading(null);
     }
   };
 
@@ -127,6 +136,7 @@ export default function WorkbenchSection({
               <input
                 type="text"
                 value={newTaskText}
+                maxLength={1000}
                 onChange={(e) => setNewTaskText(e.target.value)}
                 placeholder="记下一件待办，可直接绑定到首屏番茄钟……"
                 aria-label="新增任务"
@@ -215,9 +225,11 @@ export default function WorkbenchSection({
               <button
                 type="button"
                 onClick={handleBreakdownActiveTask}
+                disabled={!!loading}
+                aria-busy={loading === 'task'}
                 className="whitespace-nowrap border-b border-ink pb-0.5 font-mincho text-xs tracking-[0.14em] text-ink transition-colors hover:border-cobalt hover:text-cobalt"
               >
-                按当前绑定任务拆 1 / 2 / 3 →
+                {loading === 'task' ? <span className="motion-safe:animate-pulse">正在拆分…</span> : '按当前绑定任务拆 1 / 2 / 3 →'}
               </button>
             </div>
 
@@ -238,13 +250,18 @@ export default function WorkbenchSection({
               />
               <button
                 type="submit"
-                disabled={!question.trim() || loading}
+                disabled={!question.trim() || !!loading}
                 className="whitespace-nowrap border border-hairline-strong px-4 py-1.5 font-mincho text-xs tracking-[0.16em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-canvas disabled:opacity-35"
               >
-                {loading ? '整理中…' : '拆步骤'}
+                {loading === 'question' ? '整理中…' : '拆步骤'}
               </button>
             </form>
 
+            {!breakdownReply && activeTask?.substeps?.length === 3 && (
+              <ol className="mt-5 list-inside list-decimal border-l border-cobalt pl-4 text-[13px] leading-7 text-ink-secondary">
+                {activeTask.substeps.map((step, i) => <li key={i}>{step}</li>)}
+              </ol>
+            )}
             {breakdownReply && (
               <div className="mt-5 border-l border-cobalt pl-4">
                 <div className="flex items-center justify-between gap-2">

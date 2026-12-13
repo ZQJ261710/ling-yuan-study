@@ -1,0 +1,1 @@
+"""Ling Yuan Study API."""
