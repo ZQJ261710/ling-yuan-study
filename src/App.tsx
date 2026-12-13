@@ -26,6 +26,11 @@ import {
 } from './data/lingyuanData';
 import { smoothScrollToElement, useLenisScroll } from './hooks/useLenisScroll';
 import {
+  markFullscreenPrologueSeen,
+  shouldShowFullscreenPrologue,
+  useFullscreen,
+} from './hooks/useFullscreen';
+import {
   disposeStudyAudio,
   playBreakCompleteChime,
   playFocusCompleteChime,
@@ -39,6 +44,7 @@ import CustomInkCursor from './components/CustomInkCursor';
 import CuratorialMenuOverlay from './components/CuratorialMenuOverlay';
 import FloatingHeader from './components/FloatingHeader';
 import FocusStageHero, { formatPomodoroClock } from './components/FocusStageHero';
+import FullscreenEntryCurtain from './components/FullscreenEntryCurtain';
 import GallerySection from './components/GallerySection';
 import HeroSection from './components/HeroSection';
 import ImmersiveFocusOverlay from './components/ImmersiveFocusOverlay';
@@ -114,7 +120,15 @@ function readStoredTasks(): DeskTask[] {
 }
 
 export default function App() {
-  const [revealed, setRevealed] = useState(false);
+  const [prologueOpen, setPrologueOpen] = useState<boolean>(() => shouldShowFullscreenPrologue());
+  const [useIvoryOpening] = useState<boolean>(() => !shouldShowFullscreenPrologue());
+  const [revealed, setRevealed] = useState<boolean>(() => shouldShowFullscreenPrologue());
+  const {
+    supported: fullscreenSupported,
+    isFullscreen,
+    enterFullscreen,
+    toggleFullscreen,
+  } = useFullscreen();
 
   // 两套彻底分离的主视图 + 全局共享光影与白噪音
   const [mode, setMode] = useState<StudyMode>('companion');
@@ -141,8 +155,8 @@ export default function App() {
   const [secretOpen, setSecretOpen] = useState(false);
   const [secretIndex, setSecretIndex] = useState(0);
 
-  // 桌面端启用 Lenis 阻尼惯性平滑滚动（弹窗/沉浸模式自动暂停）
-  useLenisScroll(menuOpen || immersiveOpen || secretOpen);
+  // 桌面端启用 Lenis 阻尼惯性平滑滚动（弹窗/沉浸模式/全屏序幕自动暂停）
+  useLenisScroll(menuOpen || immersiveOpen || secretOpen || prologueOpen);
 
   // 爸爸的纸条（日常陪伴 01 STUDY ↔ 04 NOTES）
   const [dadNotes, setDadNotes] = useState<DadNote[]>(() => {
@@ -354,7 +368,7 @@ export default function App() {
   // 快捷键 F 进出沉浸伴学（仅在小小优等生视图且未聚焦输入框时）
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (mode !== 'scholar' || menuOpen) return;
+      if (mode !== 'scholar' || menuOpen || prologueOpen) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key.toLowerCase() !== 'f') return;
       const target = e.target as HTMLElement | null;
@@ -372,7 +386,15 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, menuOpen]);
+  }, [mode, menuOpen, prologueOpen]);
+
+  // 若用户在全屏序幕期间通过浏览器方式进入全屏，则自动静默收起序幕
+  useEffect(() => {
+    if (isFullscreen && prologueOpen) {
+      markFullscreenPrologueSeen();
+      setPrologueOpen(false);
+    }
+  }, [isFullscreen, prologueOpen]);
 
   // 同步昼夜极性 data-theme
   useEffect(() => {
@@ -552,6 +574,17 @@ export default function App() {
 
   const handleRevealStart = useCallback(() => {
     setRevealed(true);
+  }, []);
+
+  const handleEnterFullscreenFromPrologue = useCallback(() => {
+    enterFullscreen();
+    markFullscreenPrologueSeen();
+    setPrologueOpen(false);
+  }, [enterFullscreen]);
+
+  const handleBrowseWindowedFromPrologue = useCallback(() => {
+    markFullscreenPrologueSeen();
+    setPrologueOpen(false);
   }, []);
 
   // 主视图切换（温和淡入淡出并回到顶部，绝不中断正在播放的白噪音）
@@ -839,8 +872,17 @@ export default function App() {
 
   return (
     <div className="relative min-h-[100dvh] w-full bg-canvas text-ink">
-      <OpeningCurtain onRevealStart={handleRevealStart} />
-      <CustomInkCursor timeOfDay={timeOfDay} menuOpen={menuOpen} />
+      {useIvoryOpening && <OpeningCurtain onRevealStart={handleRevealStart} />}
+      <FullscreenEntryCurtain
+        open={prologueOpen}
+        onEnterFullscreen={handleEnterFullscreenFromPrologue}
+        onBrowseWindowed={handleBrowseWindowedFromPrologue}
+      />
+      <CustomInkCursor
+        timeOfDay={timeOfDay}
+        menuOpen={menuOpen}
+        forceLight={prologueOpen}
+      />
       <PaperGrainAndLight
         timeOfDay={timeOfDay}
         suppressPaperGrain={mode === 'companion' && overHeroMedia}
@@ -853,9 +895,12 @@ export default function App() {
         overDarkSection={overDarkSection}
         overHeroMedia={mode === 'companion' && overHeroMedia}
         focusDimmed={mode === 'scholar' && timerRunning && !menuOpen}
+        fullscreenSupported={fullscreenSupported}
+        isFullscreen={isFullscreen}
         onChangeMode={handleChangeMode}
         onChangeTime={handleChangeTime}
         onChangeSound={handleChangeSound}
+        onToggleFullscreen={toggleFullscreen}
         onOpenMenu={() => setMenuOpen(true)}
         onScrollTop={() => handleNavigate(mode === 'scholar' ? 'focus-stage' : 'top', mode)}
       />
@@ -879,7 +924,7 @@ export default function App() {
         activeSectionId={activeSectionId}
         overDarkSection={overDarkRuler}
         overHeroMedia={mode === 'companion' && overHeroMedia}
-        hidden={pureMode || menuOpen || immersiveOpen}
+        hidden={pureMode || menuOpen || immersiveOpen || prologueOpen}
         focusDimmed={mode === 'scholar' && timerRunning}
         onNavigate={handleNavigate}
       />

@@ -11,7 +11,7 @@ import {
   getClickOriginFromEvent,
   type InkTransitionOrigin,
 } from '../utils/themeTransition';
-import { AudioWaveBars } from './HairlineDecor';
+import { AudioWaveBars, FullscreenHairline } from './HairlineDecor';
 
 interface FloatingHeaderProps {
   mode: StudyMode;
@@ -20,9 +20,12 @@ interface FloatingHeaderProps {
   overDarkSection: boolean;
   overHeroMedia?: boolean;
   focusDimmed?: boolean;
+  fullscreenSupported: boolean;
+  isFullscreen: boolean;
   onChangeMode: (mode: StudyMode) => void;
   onChangeTime: (time: TimeOfDay, origin?: InkTransitionOrigin) => void;
   onChangeSound: (sound: AmbientSoundKey) => void;
+  onToggleFullscreen: () => void;
   onOpenMenu: () => void;
   onScrollTop: () => void;
 }
@@ -43,9 +46,12 @@ export default function FloatingHeader({
   overDarkSection,
   overHeroMedia = false,
   focusDimmed = false,
+  fullscreenSupported,
+  isFullscreen,
   onChangeMode,
   onChangeTime,
   onChangeSound,
+  onToggleFullscreen,
   onOpenMenu,
   onScrollTop,
 }: FloatingHeaderProps) {
@@ -92,6 +98,7 @@ export default function FloatingHeader({
   };
 
   const invertOverDarkroom = !overHeroMedia && timeOfDay !== 'night' && overDarkSection;
+  const isDarkSurface = overHeroMedia || timeOfDay === 'night' || invertOverDarkroom;
   const shouldDim = focusDimmed && !envOpen;
 
   return (
@@ -128,7 +135,11 @@ export default function FloatingHeader({
 
           <nav
             aria-label="主视图切换"
-            className="relative hidden items-center border border-hairline-strong bg-paper-inset/90 whitespace-nowrap sm:flex"
+            className={`relative hidden items-center whitespace-nowrap sm:flex ${
+              isDarkSurface
+                ? 'border border-[#FAF8F0]/30 bg-[#081326]/50 backdrop-blur-md'
+                : 'border border-hairline-strong bg-paper-inset/90'
+            }`}
           >
             <button
               type="button"
@@ -136,15 +147,29 @@ export default function FloatingHeader({
               aria-current={mode === 'companion' ? 'page' : undefined}
               className={`relative z-10 whitespace-nowrap px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
                 mode === 'companion'
-                  ? 'font-medium text-canvas'
-                  : 'text-ink-secondary hover:text-ink'
+                  ? isDarkSurface
+                    ? 'font-medium text-[#FAF8F0]'
+                    : 'font-medium text-canvas'
+                  : isDarkSurface
+                    ? 'text-[#FAF8F0]/75 hover:text-[#FAF8F0]'
+                    : 'text-ink-secondary hover:text-ink'
               }`}
             >
               {mode === 'companion' && (
                 <motion.span
                   layoutId="header-mode-pill"
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 -z-10 bg-ink"
+                  className={isDarkSurface ? 'absolute inset-0 -z-10' : 'absolute inset-0 -z-10 bg-ink'}
+                  style={
+                    isDarkSurface
+                      ? {
+                          background:
+                            'linear-gradient(135deg, rgba(27, 53, 120, 0.84) 0%, rgba(18, 40, 96, 0.72) 100%)',
+                          boxShadow:
+                            'inset 0 0 0 1px rgba(164, 214, 255, 0.55), 0 0 16px rgba(72, 168, 255, 0.24)',
+                        }
+                      : undefined
+                  }
                 />
               )}
               日常陪伴
@@ -153,10 +178,16 @@ export default function FloatingHeader({
               type="button"
               onClick={() => onChangeMode('scholar')}
               aria-current={mode === 'scholar' ? 'page' : undefined}
-              className={`relative z-10 whitespace-nowrap border-l border-hairline-strong px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
+              className={`relative z-10 whitespace-nowrap border-l px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
+                isDarkSurface ? 'border-[#FAF8F0]/25' : 'border-hairline-strong'
+              } ${
                 mode === 'scholar'
-                  ? 'font-medium text-[var(--cta-primary-ink)]'
-                  : 'text-ink-secondary hover:text-ink'
+                  ? isDarkSurface
+                    ? 'font-medium text-[#FAF8F0]'
+                    : 'font-medium text-[var(--cta-primary-ink)]'
+                  : isDarkSurface
+                    ? 'text-[#FAF8F0]/75 hover:text-[#FAF8F0]'
+                    : 'text-ink-secondary hover:text-ink'
               }`}
             >
               {mode === 'scholar' && (
@@ -164,7 +195,16 @@ export default function FloatingHeader({
                   layoutId="header-mode-pill"
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                   className="absolute inset-0 -z-10"
-                  style={{ backgroundColor: 'var(--cta-primary-bg)' }}
+                  style={
+                    isDarkSurface
+                      ? {
+                          background:
+                            'linear-gradient(135deg, rgba(27, 53, 120, 0.84) 0%, rgba(18, 40, 96, 0.72) 100%)',
+                          boxShadow:
+                            'inset 0 0 0 1px rgba(164, 214, 255, 0.55), 0 0 16px rgba(72, 168, 255, 0.24)',
+                        }
+                      : { backgroundColor: 'var(--cta-primary-bg)' }
+                  }
                 />
               )}
               小小优等生
@@ -172,9 +212,9 @@ export default function FloatingHeader({
           </nav>
         </div>
 
-        {/* 锚点 3：收纳式「环境」轻量浮层 + MENU */}
+        {/* 锚点 3：放大提亮居中声波图标 + 收纳式「环境」轻量浮层 + MENU */}
         <div className="pointer-events-auto flex shrink-0 items-center gap-3 sm:gap-5">
-          {/* 快捷声波图标（播放时直接一键静音，静音时可一键恢复上次白噪音） */}
+          {/* 快捷声波图标（放大提亮，与右侧「环境」文字严格垂直居中对齐） */}
           <button
             type="button"
             onClick={toggleQuickMute}
@@ -188,19 +228,19 @@ export default function FloatingHeader({
                 ? `点击静音（${AMBIENT_SOUND_LABELS[ambientSound]}）`
                 : '点击开启书房白噪音'
             }
-            className="inline-flex h-7 w-7 items-center justify-center transition-opacity hover:opacity-100"
+            className="inline-flex h-8 w-8 items-center justify-center text-ink transition-opacity hover:opacity-100"
           >
-            <AudioWaveBars active={ambientSound !== 'mute'} />
+            <AudioWaveBars active={ambientSound !== 'mute'} size="md" />
           </button>
 
           {/* 「环境」收纳按钮与无圆角极简浮层 */}
-          <div ref={popoverRef} className="relative">
+          <div ref={popoverRef} className="relative flex items-center">
             <button
               type="button"
               onClick={() => setEnvOpen((v) => !v)}
               aria-expanded={envOpen}
               aria-haspopup="dialog"
-              className={`ink-link-underline inline-flex items-center gap-1.5 whitespace-nowrap pb-0.5 text-[13px] tracking-[0.12em] transition-colors ${
+              className={`ink-link-underline inline-flex h-8 items-center gap-1.5 whitespace-nowrap text-[13px] tracking-[0.12em] transition-colors ${
                 envOpen ? 'text-cobalt' : 'text-ink hover:text-cobalt'
               }`}
             >
@@ -219,8 +259,8 @@ export default function FloatingHeader({
                   exit={{ opacity: 0, y: 4 }}
                   transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                   role="dialog"
-                  aria-label="书房光影与白噪音设置"
-                  className="absolute right-0 top-full mt-3 w-[236px] border border-ink/40 bg-paper-card p-4 text-ink"
+                  aria-label="书房光影、白噪音与全屏设置"
+                  className="absolute right-0 top-full mt-3 w-[244px] border border-ink/40 bg-paper-card p-4 text-ink shadow-xl"
                 >
                   {/* 光影设置（保留精确点击坐标墨水扩散） */}
                   <div>
@@ -257,7 +297,7 @@ export default function FloatingHeader({
                       <p className="font-mono text-[11.5px] uppercase tracking-[0.2em] text-ink-muted">
                         AMBIENT · 白噪音
                       </p>
-                      <AudioWaveBars active={ambientSound !== 'mute'} />
+                      <AudioWaveBars active={ambientSound !== 'mute'} size="sm" />
                     </div>
                     <div className="mt-2.5 grid grid-cols-3 border border-hairline-strong">
                       {SOUND_KEYS.map((key, idx) => {
@@ -282,12 +322,39 @@ export default function FloatingHeader({
                       })}
                     </div>
                   </div>
+
+                  {/* 快捷全屏切换（实时监听 fullscreenchange 同步状态） */}
+                  {fullscreenSupported && (
+                    <div className="mt-4 border-t border-hairline pt-3.5">
+                      <p className="font-mono text-[11.5px] uppercase tracking-[0.2em] text-ink-muted">
+                        DISPLAY · 视野
+                      </p>
+                      <button
+                        type="button"
+                        onClick={onToggleFullscreen}
+                        aria-pressed={isFullscreen}
+                        className={`mt-2.5 flex w-full items-center justify-between border px-3 py-2 font-mincho text-[13px] tracking-[0.12em] transition-colors ${
+                          isFullscreen
+                            ? 'border-ink bg-ink font-medium text-canvas'
+                            : 'border-hairline-strong text-ink-secondary hover:border-ink hover:bg-surface hover:text-ink'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <FullscreenHairline isFullscreen={isFullscreen} className="h-3.5 w-3.5" />
+                          <span>{isFullscreen ? '退出全屏' : '进入全屏'}</span>
+                        </span>
+                        <span className="font-mono text-[10.5px] uppercase tracking-[0.16em] opacity-75">
+                          {isFullscreen ? 'ON' : 'FULL'}
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
 
-          <span aria-hidden="true" className="h-3 w-px bg-hairline-strong" />
+          <span aria-hidden="true" className="h-3.5 w-px bg-hairline-strong" />
 
           {/* 宽字距 MENU 按钮 */}
           <button
@@ -297,7 +364,7 @@ export default function FloatingHeader({
               onOpenMenu();
             }}
             aria-label="打开全屏目录索引"
-            className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-0.5 font-display text-[13px] font-medium uppercase tracking-[0.24em] text-ink transition-colors hover:text-nebula sm:gap-2.5 sm:tracking-[0.32em]"
+            className="group inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap font-display text-[13px] font-medium uppercase tracking-[0.24em] text-ink transition-colors hover:text-nebula sm:gap-2.5 sm:tracking-[0.32em]"
           >
             <span>MENU</span>
             <span className="flex flex-col items-end gap-[4px]" aria-hidden="true">

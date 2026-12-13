@@ -4,6 +4,7 @@ import type { TimeOfDay } from '../data/lingyuanData';
 interface CustomInkCursorProps {
   timeOfDay: TimeOfDay;
   menuOpen: boolean;
+  forceLight?: boolean;
 }
 
 /**
@@ -11,7 +12,11 @@ interface CustomInkCursorProps {
  * - 深藏青/银白极小实心墨点 + 弹簧阻尼跟随 1px 细环
  * - 悬停可交互元素时，细环平滑旋转化作星云紫小菱形星芒
  */
-export default function CustomInkCursor({ timeOfDay, menuOpen }: CustomInkCursorProps) {
+export default function CustomInkCursor({
+  timeOfDay,
+  menuOpen,
+  forceLight = false,
+}: CustomInkCursorProps) {
   const [enabled, setEnabled] = useState(false);
   const [visible, setVisible] = useState(false);
   const [hoverInteractive, setHoverInteractive] = useState(false);
@@ -96,9 +101,9 @@ export default function CustomInkCursor({ timeOfDay, menuOpen }: CustomInkCursor
 
   if (!enabled) return null;
 
-  // MENU 遮罩反色、或白天指针进入深蓝美术馆暗房时，光标同步自动反色
+  // MENU 遮罩反色、全屏选择序幕深幕、或白天指针进入深蓝美术馆暗房时，光标同步自动反色
   const baseDarkSurface = timeOfDay === 'night' || hoverDarkroom;
-  const invertedLightInk = menuOpen ? timeOfDay !== 'night' : baseDarkSurface;
+  const invertedLightInk = forceLight || (menuOpen ? timeOfDay !== 'night' : baseDarkSurface);
   const dotColor = hoverInteractive
     ? invertedLightInk
       ? '#b69cf5'
