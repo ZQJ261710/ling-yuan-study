@@ -1,11 +1,11 @@
-import type { TimeOfDay } from '../data/lingyuanData';
+import { assetUrl, type TimeOfDay } from '../data/lingyuanData';
 
 interface PaperGrainAndLightProps {
   timeOfDay: TimeOfDay;
   suppressPaperGrain?: boolean;
 }
 
-const BAKED_GRAIN_URL = `${import.meta.env.BASE_URL}assets/textures/paper-grain-128.webp`;
+const BAKED_GRAIN_URL = assetUrl('assets/textures/paper-grain-128.webp');
 
 /**
  * 全站印刷感后处理与昼夜环境光影层（棉纸纹仅作用于非全图背景章节与「小小优等生」）：
