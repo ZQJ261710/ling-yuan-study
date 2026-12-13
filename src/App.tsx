@@ -28,7 +28,7 @@ import {
 import { smoothScrollToElement, useLenisScroll } from './hooks/useLenisScroll';
 import {
   markFullscreenPrologueSeen,
-  shouldShowFullscreenPrologue,
+  resolveOpeningEntryMode,
   useFullscreen,
 } from './hooks/useFullscreen';
 import {
@@ -43,9 +43,10 @@ import {
 } from './utils/themeTransition';
 import CustomInkCursor from './components/CustomInkCursor';
 import FloatingHeader from './components/FloatingHeader';
-import FullscreenEntryCurtain from './components/FullscreenEntryCurtain';
+import FullscreenEntryCurtain, {
+  type OpeningEntryMode,
+} from './components/FullscreenEntryCurtain';
 import HeroSection from './components/HeroSection';
-import OpeningCurtain from './components/OpeningCurtain';
 import PaperGrainAndLight from './components/PaperGrainAndLight';
 import SectionCoordinateRuler from './components/SectionCoordinateRuler';
 
@@ -123,9 +124,9 @@ function readStoredTasks(): DeskTask[] {
 }
 
 export default function App() {
-  const [prologueOpen, setPrologueOpen] = useState<boolean>(() => shouldShowFullscreenPrologue());
-  const [useIvoryOpening] = useState<boolean>(() => !shouldShowFullscreenPrologue());
-  const [revealed, setRevealed] = useState<boolean>(() => shouldShowFullscreenPrologue());
+  const [openingEntryMode] = useState<OpeningEntryMode>(() => resolveOpeningEntryMode());
+  const [prologueOpen, setPrologueOpen] = useState<boolean>(true);
+  const [revealed, setRevealed] = useState<boolean>(false);
   const {
     supported: fullscreenSupported,
     isFullscreen,
@@ -422,11 +423,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mode, menuOpen, prologueOpen]);
 
-  // 若用户在全屏序幕期间通过浏览器方式进入全屏，则自动静默收起序幕
+  // 若用户在全屏序幕期间通过浏览器方式进入全屏，则自动记为已读
   useEffect(() => {
     if (isFullscreen && prologueOpen) {
       markFullscreenPrologueSeen();
-      setPrologueOpen(false);
     }
   }, [isFullscreen, prologueOpen]);
 
@@ -607,17 +607,11 @@ export default function App() {
   }, [timerRunning, sendOptionalNotification]);
 
   const handleRevealStart = useCallback(() => {
+    markFullscreenPrologueSeen();
     setRevealed(true);
   }, []);
 
-  const handleEnterFullscreenFromPrologue = useCallback(() => {
-    enterFullscreen();
-    markFullscreenPrologueSeen();
-    setPrologueOpen(false);
-  }, [enterFullscreen]);
-
-  const handleBrowseWindowedFromPrologue = useCallback(() => {
-    markFullscreenPrologueSeen();
+  const handlePrologueComplete = useCallback(() => {
     setPrologueOpen(false);
   }, []);
 
@@ -906,12 +900,14 @@ export default function App() {
 
   return (
     <div className="relative min-h-[100dvh] w-full bg-canvas text-ink">
-      {useIvoryOpening && <OpeningCurtain onRevealStart={handleRevealStart} />}
-      <FullscreenEntryCurtain
-        open={prologueOpen}
-        onEnterFullscreen={handleEnterFullscreenFromPrologue}
-        onBrowseWindowed={handleBrowseWindowedFromPrologue}
-      />
+      {prologueOpen && (
+        <FullscreenEntryCurtain
+          entryMode={openingEntryMode}
+          onEnterFullscreen={enterFullscreen}
+          onRevealStart={handleRevealStart}
+          onComplete={handlePrologueComplete}
+        />
+      )}
       <CustomInkCursor
         timeOfDay={timeOfDay}
         menuOpen={menuOpen}
@@ -929,6 +925,7 @@ export default function App() {
         overDarkSection={overDarkSection}
         overHeroMedia={mode === 'companion' && overHeroMedia}
         focusDimmed={mode === 'scholar' && timerRunning && !menuOpen}
+        hidden={!revealed}
         fullscreenSupported={fullscreenSupported}
         isFullscreen={isFullscreen}
         onChangeMode={handleChangeMode}

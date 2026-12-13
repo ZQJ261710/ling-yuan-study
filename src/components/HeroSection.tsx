@@ -251,23 +251,30 @@ export default function HeroSection({
     >
       {/* 100dvh Sticky 满屏无边框 4 层裸眼 3D 舞台 */}
       <div className="sticky top-0 h-[100dvh] w-full overflow-hidden bg-[#061024]">
-        {/* Layer 1 (z-1)：背景盛夏海岸铁道 bg.jpg */}
-        <div
-          ref={bgLayerRef}
-          data-hero-layer="bg"
+        {/* Layer 1 (z-1)：背景盛夏海岸铁道 bg.webp（拉幕瞬间同步执行 1.06 → 1.0 镜头落位） */}
+        <motion.div
+          initial={reducedMotion ? false : { scale: 1.06 }}
+          animate={{ scale: isShown ? 1 : 1.06 }}
+          transition={{ duration: reducedMotion ? 0 : 0.85, ease: EASE_OUT_EXPO }}
           className="pointer-events-none absolute inset-0 z-[1] origin-center will-change-transform"
-          style={{ transform: 'scale(1.08)' }}
         >
-          <img
-            src={SUMMER_HERO_ASSETS.bg}
-            alt="盛夏蓝天积雨云下的海岸铁道平交道与蔚蓝海面"
-            fetchPriority="high"
-            decoding="async"
-            className="h-full w-full select-none object-cover object-[30%_bottom] transition-[filter] duration-500 md:object-center"
-            style={{ filter: bgFilter }}
-            draggable={false}
-          />
-        </div>
+          <div
+            ref={bgLayerRef}
+            data-hero-layer="bg"
+            className="h-full w-full origin-center will-change-transform"
+            style={{ transform: 'scale(1.08)' }}
+          >
+            <img
+              src={SUMMER_HERO_ASSETS.bg}
+              alt="盛夏蓝天积雨云下的海岸铁道平交道与蔚蓝海面"
+              fetchPriority="high"
+              decoding="async"
+              className="h-full w-full select-none object-cover object-[30%_bottom] transition-[filter] duration-500 md:object-center"
+              style={{ filter: bgFilter }}
+              draggable={false}
+            />
+          </div>
+        </motion.div>
 
         {/* 光影氛围叠加：余晖通透橘粉晚霞洗色 / 台灯星夜深蓝微星 */}
         <div
@@ -318,12 +325,16 @@ export default function HeroSection({
           ))}
         </div>
 
-        {/* Layer 2 (z-2)：零源与垂耳兔透明立绘层（顶部预留安全呼吸带保护呆毛不撞顶栏，底部安全出血绝不露切割边） */}
+        {/* Layer 2 (z-2)：零源与垂耳兔透明立绘层（顶部预留安全呼吸带保护呆毛不撞顶栏，底部安全出血绝不露切割边；拉幕联动景深落位） */}
         <motion.div
-          initial={reducedMotion ? false : { opacity: 0, scale: 1.03 }}
-          animate={{ opacity: isShown ? 1 : 0, scale: isShown ? 1 : 1.03 }}
-          transition={{ duration: reducedMotion ? 0 : 0.85, ease: EASE_OUT_EXPO }}
-          className="pointer-events-none absolute inset-x-0 -bottom-[32px] top-[58px] z-[2] md:top-[clamp(62px,6.8vh,76px)]"
+          initial={reducedMotion ? false : { opacity: 0.88, scale: 1.045, y: 10 }}
+          animate={{
+            opacity: isShown ? 1 : 0.88,
+            scale: isShown ? 1 : 1.045,
+            y: isShown ? 0 : 10,
+          }}
+          transition={{ duration: reducedMotion ? 0 : 0.86, ease: EASE_OUT_EXPO }}
+          className="pointer-events-none absolute inset-x-0 -bottom-[32px] top-[58px] z-[2] origin-bottom will-change-transform md:top-[clamp(62px,6.8vh,76px)]"
         >
           <div
             ref={charLayerRef}
@@ -344,13 +355,17 @@ export default function HeroSection({
           </div>
         </motion.div>
 
-        {/* Layer 3 (z-3)：青色流光发光标题 logo.png（精准按原图比例落位右下斜向深蓝海面区 x≈53.5%~86.5%, bottom≈19%） */}
+        {/* Layer 3 (z-3)：青色流光发光标题 logo.webp（精准按原图比例落位右下斜向深蓝海面区，拉幕联动景深微缩落位） */}
         <motion.div
           data-hero-block="summer-logo"
-          initial={reducedMotion ? false : { opacity: 0, y: 14 }}
-          animate={{ opacity: isShown ? 1 : 0, y: isShown ? 0 : 14 }}
-          transition={{ duration: reducedMotion ? 0 : 0.85, delay: 0.14, ease: EASE_OUT_EXPO }}
-          className="pointer-events-none absolute bottom-[234px] right-[4%] z-[3] w-[76vw] max-w-[296px] sm:bottom-[156px] sm:max-w-[380px] md:bottom-[18%] md:left-[53.5%] md:right-auto md:w-[33.5vw] md:max-w-[580px]"
+          initial={reducedMotion ? false : { opacity: 0.68, scale: 1.07, y: 14 }}
+          animate={{
+            opacity: isShown ? 1 : 0.68,
+            scale: isShown ? 1 : 1.07,
+            y: isShown ? 0 : 14,
+          }}
+          transition={{ duration: reducedMotion ? 0 : 0.88, delay: 0.06, ease: EASE_OUT_EXPO }}
+          className="pointer-events-none absolute bottom-[234px] right-[4%] z-[3] w-[76vw] max-w-[296px] origin-center will-change-transform sm:bottom-[156px] sm:max-w-[380px] md:bottom-[18%] md:left-[53.5%] md:right-auto md:w-[33.5vw] md:max-w-[580px]"
         >
           <div
             ref={logoLayerRef}
@@ -408,6 +423,13 @@ export default function HeroSection({
           ))}
         </div>
 
+        {/* 剧场拉幕亮度回升薄纱（纯 GPU opacity，开幕 780ms 柔和提亮首屏画面） */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[7] bg-[#040915] transition-opacity duration-700 ease-out"
+          style={{ opacity: isShown ? 0 : 0.28 }}
+        />
+
         {/* 底部平滑暗幕托底渐变，保障左下文案在铁道黑黄条纹之上依然高可读 */}
         <div
           aria-hidden="true"
@@ -418,70 +440,74 @@ export default function HeroSection({
           }}
         />
 
-        {/* 底部 3 秒看懂的双路径 HCI 引导浮层（严格避开人物脸部、logo.png 与右下角虚化泡泡） */}
+        {/* 底部 3 秒看懂的双路径 HCI 引导浮层（外层控制开场显隐与纯净态，内层 ref 专职滚轮推进淡出） */}
         <div
-          ref={hudDockRef}
-          className={`absolute inset-x-0 bottom-0 z-[10] px-5 pb-4 pt-3 transition-opacity duration-500 sm:px-8 sm:pb-5 sm:pt-6 md:px-10 md:pb-6 lg:px-14 xl:pr-24 2xl:pr-28 ${
-            pureMode ? 'pointer-events-none opacity-0' : 'opacity-100'
+          className={`absolute inset-x-0 bottom-0 z-[10] transition-opacity duration-500 ${
+            pureMode || !isShown ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
         >
-          <div className="mx-auto flex w-full max-w-[1580px] flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-8">
-            {/* 左下：极简时令编目 + 一句话定位 */}
-            <div
-              data-hero-block="hero-meta"
-              className="min-w-0 max-w-[460px] drop-shadow-[0_1px_8px_rgba(4,10,24,0.92)]"
-            >
-              <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#FAF8F0]/90">
-                <span>{sceneBadge.code}</span>
-                <span aria-hidden="true" className="opacity-55">
-                  ·
-                </span>
-                <span>{dateLabel}</span>
+          <div
+            ref={hudDockRef}
+            className="px-5 pb-4 pt-3 sm:px-8 sm:pb-5 sm:pt-6 md:px-10 md:pb-6 lg:px-14 xl:pr-24 2xl:pr-28"
+          >
+            <div className="mx-auto flex w-full max-w-[1580px] flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-8">
+              {/* 左下：极简时令编目 + 一句话定位 */}
+              <div
+                data-hero-block="hero-meta"
+                className="min-w-0 max-w-[460px] drop-shadow-[0_1px_8px_rgba(4,10,24,0.92)]"
+              >
+                <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#FAF8F0]/90">
+                  <span>{sceneBadge.code}</span>
+                  <span aria-hidden="true" className="opacity-55">
+                    ·
+                  </span>
+                  <span>{dateLabel}</span>
+                </div>
+                <p className="mt-1 font-mincho text-[13px] font-medium leading-5 tracking-[0.06em] text-[#FAF8F0] sm:mt-1.5 sm:text-[14px] sm:leading-6">
+                  {sceneBadge.desc}
+                </p>
               </div>
-              <p className="mt-1 font-mincho text-[13px] font-medium leading-5 tracking-[0.06em] text-[#FAF8F0] sm:mt-1.5 sm:text-[14px] sm:leading-6">
-                {sceneBadge.desc}
-              </p>
-            </div>
 
-            {/* 右下：高对比双路径行动按钮 + 同基线对齐纯净观画开关 */}
-            <div
-              data-hero-block="cta-row"
-              className="flex flex-wrap items-center gap-2.5 sm:gap-3 md:flex-nowrap md:justify-end"
-            >
-              <button
-                type="button"
-                onClick={onScrollToStudy}
-                className="btn-primary-cobalt inline-flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap px-5 font-mincho text-[13.5px] font-medium tracking-[0.14em] sm:h-[48px] sm:w-auto sm:px-6 sm:text-[14px]"
-                style={{
-                  backgroundColor: '#1B3578',
-                  borderColor: 'rgba(250, 248, 240, 0.38)',
-                  color: '#FAF8F0',
-                }}
+              {/* 右下：高对比双路径行动按钮 + 同基线对齐纯净观画开关 */}
+              <div
+                data-hero-block="cta-row"
+                className="flex flex-wrap items-center gap-2.5 sm:gap-3 md:flex-nowrap md:justify-end"
               >
-                <span className="arrow-breathe-down" aria-hidden="true">
-                  ↓
-                </span>
-                <span>向下探索档案与画册</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={onScrollToStudy}
+                  className="btn-primary-cobalt inline-flex h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap px-5 font-mincho text-[13.5px] font-medium tracking-[0.14em] sm:h-[48px] sm:w-auto sm:px-6 sm:text-[14px]"
+                  style={{
+                    backgroundColor: '#1B3578',
+                    borderColor: 'rgba(250, 248, 240, 0.38)',
+                    color: '#FAF8F0',
+                  }}
+                >
+                  <span className="arrow-breathe-down" aria-hidden="true">
+                    ↓
+                  </span>
+                  <span>向下探索档案与画册</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onChangeMode('scholar')}
-                className="btn-secondary-press inline-flex h-[44px] w-full items-center justify-center whitespace-nowrap border border-[#FAF8F0]/75 bg-[#081326]/70 px-5 font-mincho text-[13px] font-medium tracking-[0.12em] text-[#FAF8F0] transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0] hover:text-[#081326] sm:h-[48px] sm:w-auto sm:text-[13.5px]"
-              >
-                进入「小小优等生」番茄钟 →
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeMode('scholar')}
+                  className="btn-secondary-press inline-flex h-[44px] w-full items-center justify-center whitespace-nowrap border border-[#FAF8F0]/75 bg-[#081326]/70 px-5 font-mincho text-[13px] font-medium tracking-[0.12em] text-[#FAF8F0] transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0] hover:text-[#081326] sm:h-[48px] sm:w-auto sm:text-[13.5px]"
+                >
+                  进入「小小优等生」番茄钟 →
+                </button>
 
-              <button
-                type="button"
-                onClick={onTogglePureMode}
-                aria-pressed={pureMode}
-                aria-label="切换纯净观画模式"
-                className="btn-secondary-press hidden h-[44px] items-center justify-center gap-2 whitespace-nowrap border border-[#FAF8F0]/45 bg-[#081326]/65 px-4 font-mincho text-[13px] tracking-[0.14em] text-[#FAF8F0]/90 transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0]/15 hover:text-[#FAF8F0] sm:inline-flex sm:h-[48px]"
-              >
-                <PureViewHairline className="h-3.5 w-3.5 opacity-85" />
-                <span>纯净</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={onTogglePureMode}
+                  aria-pressed={pureMode}
+                  aria-label="切换纯净观画模式"
+                  className="btn-secondary-press hidden h-[44px] items-center justify-center gap-2 whitespace-nowrap border border-[#FAF8F0]/45 bg-[#081326]/65 px-4 font-mincho text-[13px] tracking-[0.14em] text-[#FAF8F0]/90 transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0]/15 hover:text-[#FAF8F0] sm:inline-flex sm:h-[48px]"
+                >
+                  <PureViewHairline className="h-3.5 w-3.5 opacity-85" />
+                  <span>纯净</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

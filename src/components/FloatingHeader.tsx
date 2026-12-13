@@ -20,6 +20,7 @@ interface FloatingHeaderProps {
   overDarkSection: boolean;
   overHeroMedia?: boolean;
   focusDimmed?: boolean;
+  hidden?: boolean;
   fullscreenSupported: boolean;
   isFullscreen: boolean;
   onChangeMode: (mode: StudyMode) => void;
@@ -46,6 +47,7 @@ export default function FloatingHeader({
   overDarkSection,
   overHeroMedia = false,
   focusDimmed = false,
+  hidden = false,
   fullscreenSupported,
   isFullscreen,
   onChangeMode,
@@ -110,9 +112,15 @@ export default function FloatingHeader({
 
   return (
     <header
-      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-3 transition-all duration-400 sm:px-8 sm:py-3.5 lg:px-10 ${
+      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-3 transition-all duration-500 sm:px-8 sm:py-3.5 lg:px-10 ${
         overHeroMedia ? 'header-over-summer' : invertOverDarkroom ? 'header-darkroom-invert' : ''
-      } ${shouldDim ? 'opacity-[0.18] hover:opacity-100 focus-within:opacity-100' : 'opacity-100'}`}
+      } ${
+        hidden
+          ? 'opacity-0'
+          : shouldDim
+            ? 'opacity-[0.18] hover:opacity-100 focus-within:opacity-100'
+            : 'opacity-100'
+      }`}
     >
       {/* 盛夏满屏首屏上方：极柔和顶部暗色渐变托底，保证象牙白字 100% 清晰 */}
       {overHeroMedia ? (
