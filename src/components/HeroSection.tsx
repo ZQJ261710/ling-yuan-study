@@ -251,11 +251,11 @@ export default function HeroSection({
     >
       {/* 100dvh Sticky 满屏无边框 4 层裸眼 3D 舞台 */}
       <div className="sticky top-0 h-[100dvh] w-full overflow-hidden bg-[#061024]">
-        {/* Layer 1 (z-1)：背景盛夏海岸铁道 bg.webp（拉幕瞬间同步执行 1.06 → 1.0 镜头落位） */}
+        {/* Layer 1 (z-1)：背景盛夏海岸铁道 bg.webp（扉页掀开瞬间同步执行 1.05 → 1.0 镜头落位） */}
         <motion.div
-          initial={reducedMotion ? false : { scale: 1.06 }}
-          animate={{ scale: isShown ? 1 : 1.06 }}
-          transition={{ duration: reducedMotion ? 0 : 0.85, ease: EASE_OUT_EXPO }}
+          initial={reducedMotion ? false : { scale: 1.05 }}
+          animate={{ scale: isShown ? 1 : 1.05 }}
+          transition={{ duration: reducedMotion ? 0 : 0.9, ease: EASE_OUT_EXPO }}
           className="pointer-events-none absolute inset-0 z-[1] origin-center will-change-transform"
         >
           <div

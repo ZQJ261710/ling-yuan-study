@@ -903,6 +903,7 @@ export default function App() {
       {prologueOpen && (
         <FullscreenEntryCurtain
           entryMode={openingEntryMode}
+          timeOfDay={timeOfDay}
           onEnterFullscreen={enterFullscreen}
           onRevealStart={handleRevealStart}
           onComplete={handlePrologueComplete}
@@ -911,7 +912,7 @@ export default function App() {
       <CustomInkCursor
         timeOfDay={timeOfDay}
         menuOpen={menuOpen}
-        forceLight={prologueOpen}
+        forceLight={prologueOpen && timeOfDay === 'night'}
       />
       <PaperGrainAndLight
         timeOfDay={timeOfDay}
