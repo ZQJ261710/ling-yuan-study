@@ -47,7 +47,7 @@ sudo sh -ec 'test ! -e /lingyuan.swap && umask 077 && dd if=/dev/zero of=/lingyu
 
 ## 模型及数据边界
 
-修改后端 .env 中的 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL、LLM_TIMEOUT_SECONDS。下次未缓存调用按新配置请求 /chat/completions，不需重启。进程环境变量优先于文件，不要同时设置相同键。模板按需求预填 deepseek-chat，实际模型名以供应商账号可用列表为准。参阅 [DeepSeek](https://api-docs.deepseek.com/)、[Gemini](https://ai.google.dev/gemini-api/docs/openai)、[OpenRouter](https://openrouter.ai/docs/quickstart)。仅使用受信任的 HTTPS 服务。调用可能包含昵称、任务标题、计数和三项记忆，不发送密码、邀请码或 JWT。
+修改后端 .env 中的 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL、LLM_TIMEOUT_SECONDS（以及可选的 LLM_CHAT_TIMEOUT_SECONDS；当 LLM_TIMEOUT_SECONDS 为默认 8 秒时，工作台问答默认放宽至 25 秒）。下次未缓存调用按新配置请求 /chat/completions，不需重启。进程环境变量优先于文件，不要同时设置相同键。模板按需求预填 deepseek-chat，实际模型名以供应商账号可用列表为准。参阅 [DeepSeek](https://api-docs.deepseek.com/)、[Gemini](https://ai.google.dev/gemini-api/docs/openai)、[OpenRouter](https://openrouter.ai/docs/quickstart)。仅使用受信任的 HTTPS 服务。调用可能包含昵称、任务标题、计数和三项记忆，不发送密码、邀请码或 JWT。
 
 邀请码为空即开放。AI_DAILY_LIMIT_PER_USER 默认为 25，设 0 禁用。按账号和 UTC 日原子预扣，已发出的失败请求也计数。无 Key、超限、超时或无效输出返回 HTTP 200 和 source=fallback。问候按客户端自然日和时段缓存，反馈按记录缓存。后台提炼采用最近 20 轮的本地统计，不增加模型调用。手动清空会删除三项备注及问候，不删除历史账本或已生成步骤。后续新专注会继续产生记忆。
 
@@ -59,4 +59,4 @@ sudo sh -ec 'test ! -e /lingyuan.swap && umask 077 && dd if=/dev/zero of=/lingyu
 - 接口前缀 /api，Authorization 使用 Bearer JWT。注册传 username、password、nickname、invite_code，返回 access_token 和 user。用 /auth/preferences 更新 theme、scheme、sound、audio_linked、linked_sound。
 - /sync/merge 以账号和客户端稳定 id 去重，游客提交已有墨点和 sessions，不重复加点。常规同步传 guest=false、新建 tasks、局部 changes、deleted_ids、sessions 与 preferences。任务删除保留编号防旧请求复活，同字段最后提交生效。快照含所有未删任务、账本及统计。大历史可用 GET /sessions?limit=100&offset=0 分页。时间采用带时区 ISO 8601，tz_offset 为当地相对 UTC 的分钟偏移，打卡日按入账时当地日期计算。
 - POST /sessions 的 id 作为重试键。POST /ai/session-feedback 传 session_id，POST /ai/breakdown 传 task_id 和 title。PATCH /memory 传指定字段，或传 {"clear":true}。仅能访问本人记录。
-- `POST /api/ai/chat` 使用 Bearer JWT，接收 `{"prompt":"早上好"}`，上限 2000 字符，返回 `text` 和 `source`。工作台登录后发送问题、昵称和本人学习记忆给配置的模型。四项 AI 功能共享每日额度。每次问答独立处理，服务端不保存聊天历史。访客或云端不可用时，工作台显示本地回复。
+- `POST /api/ai/chat` 使用 Bearer JWT，接收 `{"prompt":"早上好"}`，上限 2000 字符，返回 `text` 和 `source`。工作台登录后发送问题、昵称和本人学习记忆给配置的模型。四项 AI 功能共享每日额度。服务端按账号在内存中保留最近 6 轮（12 条消息）问答上下文，不落盘，重启服务或调用 `PATCH /api/memory {"clear":true}` 后自动清空。访客或云端不可用时，工作台显示本地回复。

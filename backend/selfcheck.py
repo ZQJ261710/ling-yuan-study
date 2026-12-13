@@ -30,15 +30,29 @@ class FakeProvider(BaseHTTPRequestHandler):
         if request["model"] == "slow":
             time.sleep(.5)
             return
-        context = json.loads(request["messages"][1]["content"])
+        system = request["messages"][0]["content"]
+        last_user = request["messages"][-1]["content"]
+        assert "零源" in system
         reply = "从第三页接着读吧。"
-        if "问题" in context:
-            assert context["问题"] == "早上好"
-            assert "你是零源" in request["messages"][0]["content"]
-            assert context["称呼"] == "friend-a"
-            assert context["记忆"]["profile_summary"] == "准备物理竞赛"
-            assert "数学" not in str(context)
-            reply = "早上好。\n物理竞赛复习从昨天标出的那道题开始吧。"
+        if "当前背景资料" in system:
+            bg_line = system.split("当前背景资料", 1)[1]
+            if last_user == "早上好" and "friend-a" in bg_line:
+                assert "准备物理竞赛" in bg_line
+                assert "数学" not in bg_line
+                assert len(request["messages"]) == 2
+                reply = "早上好。\n物理竞赛复习从昨天标出的那道题开始吧。"
+            elif last_user == "接着刚才说":
+                assert len(request["messages"]) == 4
+                assert request["messages"][1]["content"] == "早上好"
+                reply = "好的，接着刚才的物理竞赛题讲。"
+            elif last_user == "清空后再问":
+                assert len(request["messages"]) == 2
+                assert "准备物理竞赛" not in bg_line
+                reply = "好的，重新开始聊。"
+            else:
+                reply = "收到啦，先专注眼前这一步。"
+        else:
+            json.loads(last_user)
         answer = json.dumps({"choices": [{"message": {"content": reply}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -111,18 +125,25 @@ def check(client, config):
     with ThreadingHTTPServer(("127.0.0.1", 0), FakeProvider) as provider:
         threading.Thread(target=provider.serve_forever, daemon=True).start()
         config.write_text(f"LLM_API_KEY=mock\nLLM_BASE_URL=http://127.0.0.1:{provider.server_port}/v1\n"
-                          "LLM_MODEL=mock\nAI_DAILY_LIMIT_PER_USER=1\n", encoding="utf-8")
+                          "LLM_MODEL=mock\nAI_DAILY_LIMIT_PER_USER=2\n", encoding="utf-8")
         call("/memory", {"profile_summary": "准备物理竞赛"}, a, method="PATCH")
         result = call("/ai/chat", {"prompt": "  早上好  "}, a)
         assert result["source"] == "llm" and "\n物理竞赛" in result["text"]
+        assert call("/ai/chat", {"prompt": "接着刚才说"}, a)["source"] == "llm"
         assert call("/ai/greeting?local_hour=20", token=a)["source"] == "fallback"
         assert call("/ai/greeting?local_hour=13", token=b)["source"] == "llm"
         assert call("/ai/greeting?local_hour=14", token=b)["cached"]
-        assert call("/ai/chat", prompt, b)["source"] == "fallback"
+        assert call("/ai/chat", prompt, b)["source"] == "llm"
+        assert call("/ai/chat", {"prompt": "再来一句"}, b)["source"] == "fallback"
+        call("/memory", {"clear": True}, a, method="PATCH")
+        config.write_text(config.read_text(encoding="utf-8").replace("AI_DAILY_LIMIT_PER_USER=2", "AI_DAILY_LIMIT_PER_USER=4"), encoding="utf-8")
+        assert call("/ai/chat", {"prompt": "清空后再问"}, a)["source"] == "llm"
         config.write_text(config.read_text(encoding="utf-8").replace("MODEL=mock", "MODEL=slow")
-                          .replace("AI_DAILY_LIMIT_PER_USER=1", "AI_DAILY_LIMIT_PER_USER=2")
                           + "LLM_TIMEOUT_SECONDS=0.1\n", encoding="utf-8")
-        assert call("/ai/chat", prompt, a)["source"] == "fallback"
+        t0 = time.monotonic()
+        timed_out = call("/ai/chat", prompt, a)
+        elapsed = time.monotonic() - t0
+        assert timed_out["source"] == "fallback" and elapsed < 2.0, (timed_out, elapsed)
         provider.shutdown()
     print("PASS chat auth / memory / shared quota / hot reload / timeout", flush=True)
 
