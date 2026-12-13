@@ -4,6 +4,7 @@ import {
   HOME_PLATES,
   POMODORO_SCHEMES,
   formatCalendarDate,
+  formatPomodoroClock,
   type AmbientSoundKey,
   type DeskTask,
   type FocusDailyStats,
@@ -16,12 +17,7 @@ import { useSpatialParallax } from '../hooks/useSpatialParallax';
 import { CheckHairline, CropCornerMarks, GearHairline } from './HairlineDecor';
 import HeroKomorebiLayer from './HeroKomorebiLayer';
 
-export function formatPomodoroClock(totalSeconds: number): string {
-  const clamped = Math.max(0, totalSeconds);
-  const mins = Math.floor(clamped / 60);
-  const secs = clamped % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
+export { formatPomodoroClock };
 
 export interface PomodoroControllerProps {
   scheme: PomodoroSchemeKey;
@@ -805,6 +801,8 @@ export default function FocusStageHero({
                       <img
                         src={plate.src}
                         alt={plate.alt}
+                        loading="lazy"
+                        decoding="async"
                         className={`h-full w-full select-none object-contain ${
                           isNight ? 'plate-blend-night' : 'plate-blend-day-ivory'
                         }`}

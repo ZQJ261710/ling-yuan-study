@@ -56,6 +56,7 @@ export default function FloatingHeader({
   onScrollTop,
 }: FloatingHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
+  const scrolledRef = useRef(false);
   const [envOpen, setEnvOpen] = useState(false);
   const lastSoundRef = useRef<Exclude<AmbientSoundKey, 'mute'>>('rain');
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -65,7 +66,13 @@ export default function FloatingHeader({
   }
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
+    const onScroll = () => {
+      const next = window.scrollY > 40;
+      if (next !== scrolledRef.current) {
+        scrolledRef.current = next;
+        setScrolled(next);
+      }
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -137,7 +144,7 @@ export default function FloatingHeader({
             aria-label="主视图切换"
             className={`relative hidden items-center whitespace-nowrap sm:flex ${
               isDarkSurface
-                ? 'border border-[#FAF8F0]/30 bg-[#081326]/50 backdrop-blur-md'
+                ? 'border border-[#FAF8F0]/30 bg-[#081326]/65'
                 : 'border border-hairline-strong bg-paper-inset/90'
             }`}
           >

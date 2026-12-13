@@ -50,10 +50,13 @@ export function useRevealOnce<T extends HTMLElement = HTMLDivElement>() {
       }
     };
 
-    window.addEventListener('scroll', onScrollOrResize, { passive: true });
-    window.addEventListener('resize', onScrollOrResize, { passive: true });
+    // 现代浏览器优先由零主线程开销的 IntersectionObserver 触发，仅在不支持时退回 scroll 监听
+    if (!observer) {
+      window.addEventListener('scroll', onScrollOrResize, { passive: true });
+      window.addEventListener('resize', onScrollOrResize, { passive: true });
+    }
 
-    const settleTimer = window.setTimeout(checkRect, 320);
+    const settleTimer = window.setTimeout(checkRect, 360);
 
     return () => {
       window.clearTimeout(settleTimer);

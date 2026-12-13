@@ -221,7 +221,7 @@ export default function HeroSection({
     };
   }, []);
 
-  // 三种光影氛围滤镜（一套盛夏铁道分层无缝联动午后 / 余晖 / 台灯星夜）
+  // 三种光影氛围滤镜（静态 CSS 分档，鼠标视差与滚动时仅驱动 transform/opacity 保持 60fps）
   const bgFilter =
     timeOfDay === 'night'
       ? 'brightness(0.42) contrast(1.15) saturate(0.9) hue-rotate(8deg)'
@@ -231,17 +231,17 @@ export default function HeroSection({
 
   const charFilter =
     timeOfDay === 'night'
-      ? 'brightness(0.78) contrast(1.06) saturate(0.94) drop-shadow(0 0 24px rgba(108, 186, 255, 0.3))'
+      ? 'brightness(0.8) contrast(1.05) saturate(0.94)'
       : timeOfDay === 'dusk'
-        ? 'sepia(0.2) saturate(1.2) hue-rotate(-14deg) brightness(0.95) drop-shadow(0 18px 34px rgba(72, 24, 38, 0.34))'
-        : 'drop-shadow(0 18px 34px rgba(8, 28, 68, 0.22))';
+        ? 'sepia(0.18) saturate(1.18) hue-rotate(-14deg) brightness(0.96)'
+        : 'none';
 
   const logoFilter =
     timeOfDay === 'night'
-      ? 'brightness(1.26) contrast(1.08) drop-shadow(0 0 24px rgba(68, 236, 255, 0.96)) drop-shadow(0 0 56px rgba(32, 206, 255, 0.56))'
+      ? 'brightness(1.24) contrast(1.06) drop-shadow(0 0 18px rgba(68, 236, 255, 0.88))'
       : timeOfDay === 'dusk'
-        ? 'brightness(1.06) drop-shadow(0 0 20px rgba(255, 204, 152, 0.65)) drop-shadow(0 4px 18px rgba(48, 20, 56, 0.45))'
-        : 'drop-shadow(0 0 18px rgba(56, 214, 255, 0.58)) drop-shadow(0 4px 18px rgba(8, 28, 68, 0.44))';
+        ? 'brightness(1.05) drop-shadow(0 0 14px rgba(255, 204, 152, 0.56))'
+        : 'drop-shadow(0 0 12px rgba(56, 214, 255, 0.48))';
 
   return (
     <section
@@ -261,7 +261,9 @@ export default function HeroSection({
           <img
             src={SUMMER_HERO_ASSETS.bg}
             alt="盛夏蓝天积雨云下的海岸铁道平交道与蔚蓝海面"
-            className="h-full w-full select-none object-cover object-[30%_bottom] transition-[filter] duration-700 md:object-center"
+            fetchPriority="high"
+            decoding="async"
+            className="h-full w-full select-none object-cover object-[30%_bottom] transition-[filter] duration-500 md:object-center"
             style={{ filter: bgFilter }}
             draggable={false}
           />
@@ -332,8 +334,10 @@ export default function HeroSection({
               <img
                 src={SUMMER_HERO_ASSETS.character}
                 alt="风吹银发、怀抱米白垂耳兔的零源透明立绘"
-                className="h-full w-full select-none object-cover object-[30%_bottom] transition-[filter] duration-700 md:w-auto md:max-w-none md:shrink-0 md:object-contain md:object-bottom"
-                style={{ filter: charFilter }}
+                fetchPriority="high"
+                decoding="async"
+                className="h-full w-full select-none object-cover object-[30%_bottom] transition-[filter] duration-500 md:w-auto md:max-w-none md:shrink-0 md:object-contain md:object-bottom"
+                style={{ filter: charFilter === 'none' ? undefined : charFilter }}
                 draggable={false}
               />
             </div>
@@ -367,14 +371,16 @@ export default function HeroSection({
             <img
               src={SUMMER_HERO_ASSETS.logo}
               alt="LING YUAN 00 SUMMER MV 发光标题"
-              className="summer-logo-breathe h-auto w-full select-none object-contain transition-[filter] duration-700"
+              fetchPriority="high"
+              decoding="async"
+              className="summer-logo-breathe h-auto w-full select-none object-contain"
               style={{ filter: logoFilter }}
               draggable={false}
             />
           </div>
         </motion.div>
 
-        {/* Layer 4 (z-4)：前景柔焦透明水泡（呼应原画光学景深，独立最大位移视差） */}
+        {/* Layer 4 (z-4)：前景柔焦透明水泡（纯渐变柔边零实时 blur 滤镜，独立最大位移视差） */}
         <div
           ref={bubblesLayerRef}
           data-hero-layer="bubbles"
@@ -390,16 +396,13 @@ export default function HeroSection({
                 top: b.top,
                 width: `${b.size}px`,
                 height: `${b.size}px`,
-                opacity: timeOfDay === 'night' ? b.opacity * 0.72 : b.opacity,
-                filter: `blur(${b.blur}px)`,
+                opacity: timeOfDay === 'night' ? b.opacity * 0.68 : b.opacity * 0.88,
                 animationDuration: b.duration,
                 animationDelay: b.delay,
                 background:
                   timeOfDay === 'dusk'
-                    ? 'radial-gradient(circle at 32% 28%, rgba(255, 250, 240, 0.78) 0%, rgba(255, 198, 162, 0.32) 34%, rgba(126, 98, 188, 0.22) 68%, rgba(255, 232, 206, 0.42) 100%)'
-                    : 'radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.82) 0%, rgba(128, 228, 255, 0.34) 36%, rgba(18, 72, 164, 0.28) 70%, rgba(186, 244, 255, 0.45) 100%)',
-                boxShadow:
-                  'inset 0 0 12px rgba(255, 255, 255, 0.55), 0 0 18px rgba(84, 204, 255, 0.22)',
+                    ? 'radial-gradient(circle at 32% 28%, rgba(255, 250, 240, 0.72) 0%, rgba(255, 198, 162, 0.28) 32%, rgba(126, 98, 188, 0.16) 56%, transparent 74%)'
+                    : 'radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.78) 0%, rgba(128, 228, 255, 0.3) 34%, rgba(18, 72, 164, 0.18) 58%, transparent 74%)',
               }}
             />
           ))}
@@ -464,7 +467,7 @@ export default function HeroSection({
               <button
                 type="button"
                 onClick={() => onChangeMode('scholar')}
-                className="btn-secondary-press inline-flex h-[44px] w-full items-center justify-center whitespace-nowrap border border-[#FAF8F0]/75 bg-[#081326]/55 px-5 font-mincho text-[13px] font-medium tracking-[0.12em] text-[#FAF8F0] backdrop-blur-md transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0] hover:text-[#081326] sm:h-[48px] sm:w-auto sm:text-[13.5px]"
+                className="btn-secondary-press inline-flex h-[44px] w-full items-center justify-center whitespace-nowrap border border-[#FAF8F0]/75 bg-[#081326]/70 px-5 font-mincho text-[13px] font-medium tracking-[0.12em] text-[#FAF8F0] transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0] hover:text-[#081326] sm:h-[48px] sm:w-auto sm:text-[13.5px]"
               >
                 进入「小小优等生」番茄钟 →
               </button>
@@ -474,7 +477,7 @@ export default function HeroSection({
                 onClick={onTogglePureMode}
                 aria-pressed={pureMode}
                 aria-label="切换纯净观画模式"
-                className="btn-secondary-press hidden h-[44px] items-center justify-center gap-2 whitespace-nowrap border border-[#FAF8F0]/45 bg-[#081326]/45 px-4 font-mincho text-[13px] tracking-[0.14em] text-[#FAF8F0]/90 backdrop-blur-md transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0]/15 hover:text-[#FAF8F0] sm:inline-flex sm:h-[48px]"
+                className="btn-secondary-press hidden h-[44px] items-center justify-center gap-2 whitespace-nowrap border border-[#FAF8F0]/45 bg-[#081326]/65 px-4 font-mincho text-[13px] tracking-[0.14em] text-[#FAF8F0]/90 transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0]/15 hover:text-[#FAF8F0] sm:inline-flex sm:h-[48px]"
               >
                 <PureViewHairline className="h-3.5 w-3.5 opacity-85" />
                 <span>纯净</span>
@@ -488,7 +491,7 @@ export default function HeroSection({
           <button
             type="button"
             onClick={onTogglePureMode}
-            className="absolute bottom-5 right-6 z-20 border border-[#FAF8F0]/55 bg-[#081326]/55 px-4 py-2 font-mincho text-[13px] tracking-[0.14em] text-[#FAF8F0] backdrop-blur-md transition-colors hover:bg-[#FAF8F0] hover:text-[#081326]"
+            className="absolute bottom-5 right-6 z-20 border border-[#FAF8F0]/55 bg-[#081326]/75 px-4 py-2 font-mincho text-[13px] tracking-[0.14em] text-[#FAF8F0] transition-colors hover:bg-[#FAF8F0] hover:text-[#081326]"
           >
             退出纯净观画
           </button>

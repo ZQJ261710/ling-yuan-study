@@ -27,6 +27,9 @@ export default function CustomInkCursor({
   const ringRef = useRef<HTMLDivElement>(null);
   const targetPos = useRef({ x: -100, y: -100 });
   const ringPos = useRef({ x: -100, y: -100 });
+  const visibleRef = useRef(false);
+  const hoverInteractiveRef = useRef(false);
+  const hoverDarkroomRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -44,7 +47,7 @@ export default function CustomInkCursor({
     }
 
     document.body.classList.add('has-custom-cursor');
-    let rafId = 0;
+    let rafId: number | null = null;
 
     const isInteractiveTarget = (node: EventTarget | null) => {
       if (!(node instanceof Element)) return false;
@@ -55,25 +58,6 @@ export default function CustomInkCursor({
       );
     };
 
-    const onMove = (e: MouseEvent) => {
-      targetPos.current.x = e.clientX;
-      targetPos.current.y = e.clientY;
-      setVisible(true);
-      setHoverInteractive(isInteractiveTarget(e.target));
-      setHoverDarkroom(
-        e.target instanceof Element ? Boolean(e.target.closest('.gallery-darkroom')) : false
-      );
-    };
-
-    const onLeave = () => setVisible(false);
-    const onDown = () => setPressed(true);
-    const onUp = () => setPressed(false);
-
-    window.addEventListener('mousemove', onMove, { passive: true });
-    document.addEventListener('mouseleave', onLeave);
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('mouseup', onUp);
-
     const tick = () => {
       const { x, y } = targetPos.current;
       ringPos.current.x += (x - ringPos.current.x) * 0.16;
@@ -83,11 +67,66 @@ export default function CustomInkCursor({
         dotRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
       }
       if (ringRef.current) {
-        ringRef.current.style.transform = `translate3d(${ringPos.current.x}px, ${ringPos.current.y}px, 0) translate(-50%, -50%)`;
+        ringRef.current.style.transform = `translate3d(${ringPos.current.x.toFixed(1)}px, ${ringPos.current.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
       }
-      rafId = window.requestAnimationFrame(tick);
+
+      if (
+        Math.abs(x - ringPos.current.x) > 0.25 ||
+        Math.abs(y - ringPos.current.y) > 0.25
+      ) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        ringPos.current.x = x;
+        ringPos.current.y = y;
+        if (ringRef.current) {
+          ringRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+        }
+        rafId = null;
+      }
     };
-    rafId = window.requestAnimationFrame(tick);
+
+    const wake = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const onMove = (e: MouseEvent) => {
+      targetPos.current.x = e.clientX;
+      targetPos.current.y = e.clientY;
+      if (!visibleRef.current) {
+        visibleRef.current = true;
+        ringPos.current.x = e.clientX;
+        ringPos.current.y = e.clientY;
+        setVisible(true);
+      }
+      const nextInteractive = isInteractiveTarget(e.target);
+      if (nextInteractive !== hoverInteractiveRef.current) {
+        hoverInteractiveRef.current = nextInteractive;
+        setHoverInteractive(nextInteractive);
+      }
+      const nextDarkroom =
+        e.target instanceof Element ? Boolean(e.target.closest('.gallery-darkroom')) : false;
+      if (nextDarkroom !== hoverDarkroomRef.current) {
+        hoverDarkroomRef.current = nextDarkroom;
+        setHoverDarkroom(nextDarkroom);
+      }
+      wake();
+    };
+
+    const onLeave = () => {
+      if (visibleRef.current) {
+        visibleRef.current = false;
+        setVisible(false);
+      }
+    };
+    const onDown = () => setPressed(true);
+    const onUp = () => setPressed(false);
+
+    window.addEventListener('mousemove', onMove, { passive: true });
+    document.addEventListener('mouseleave', onLeave);
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('mouseup', onUp);
 
     return () => {
       document.body.classList.remove('has-custom-cursor');
@@ -95,7 +134,7 @@ export default function CustomInkCursor({
       document.removeEventListener('mouseleave', onLeave);
       window.removeEventListener('mousedown', onDown);
       window.removeEventListener('mouseup', onUp);
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
   }, [enabled]);
 

@@ -236,6 +236,8 @@ export default function CuratorialMenuOverlay({
                       <img
                         src={activePreview.previewSrc}
                         alt={activePreview.zhTitle}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-contain"
                       />
                     </motion.div>

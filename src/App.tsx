@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   COMPANION_SECTIONS,
@@ -9,6 +9,7 @@ import {
   POMODORO_WHISPERS,
   SCHOLAR_SECTIONS,
   craftDadNoteReply,
+  formatPomodoroClock,
   getInitialTimeOfDay,
   getTodayDateKey,
   type AmbientSoundKey,
@@ -41,21 +42,23 @@ import {
   type InkTransitionOrigin,
 } from './utils/themeTransition';
 import CustomInkCursor from './components/CustomInkCursor';
-import CuratorialMenuOverlay from './components/CuratorialMenuOverlay';
 import FloatingHeader from './components/FloatingHeader';
-import FocusStageHero, { formatPomodoroClock } from './components/FocusStageHero';
 import FullscreenEntryCurtain from './components/FullscreenEntryCurtain';
-import GallerySection from './components/GallerySection';
 import HeroSection from './components/HeroSection';
-import ImmersiveFocusOverlay from './components/ImmersiveFocusOverlay';
-import NotesSection from './components/NotesSection';
 import OpeningCurtain from './components/OpeningCurtain';
 import PaperGrainAndLight from './components/PaperGrainAndLight';
-import PracticeSection from './components/PracticeSection';
-import SecretLetterModal from './components/SecretLetterModal';
 import SectionCoordinateRuler from './components/SectionCoordinateRuler';
-import StudySection from './components/StudySection';
-import WorkbenchSection from './components/WorkbenchSection';
+
+// 视图与非首屏模块按需代码分割（缩小首包 JS，首屏秒开）
+const StudySection = lazy(() => import('./components/StudySection'));
+const GallerySection = lazy(() => import('./components/GallerySection'));
+const NotesSection = lazy(() => import('./components/NotesSection'));
+const FocusStageHero = lazy(() => import('./components/FocusStageHero'));
+const WorkbenchSection = lazy(() => import('./components/WorkbenchSection'));
+const PracticeSection = lazy(() => import('./components/PracticeSection'));
+const CuratorialMenuOverlay = lazy(() => import('./components/CuratorialMenuOverlay'));
+const ImmersiveFocusOverlay = lazy(() => import('./components/ImmersiveFocusOverlay'));
+const SecretLetterModal = lazy(() => import('./components/SecretLetterModal'));
 
 const DAD_NOTES_STORAGE_KEY = 'lingyuan_dad_notes_v1';
 const TASKS_STORAGE_KEY = 'lingyuan_desk_tasks_v1';
@@ -136,12 +139,19 @@ export default function App() {
   const [ambientSound, setAmbientSoundState] = useState<AmbientSoundKey>('mute');
   const [pureMode, setPureMode] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuMounted, setMenuMounted] = useState(false);
   const [overDarkSection, setOverDarkSection] = useState(false);
   const [overDarkRuler, setOverDarkRuler] = useState(false);
   const [overHeroMedia, setOverHeroMedia] = useState(true);
   const [activeSectionId, setActiveSectionId] = useState<SectionId>('top');
   const [immersiveOpen, setImmersiveOpen] = useState(false);
+  const [immersiveMounted, setImmersiveMounted] = useState(false);
+  const [secretMounted, setSecretMounted] = useState(false);
   const companionContentRef = useRef<HTMLDivElement>(null);
+  const overHeroRef = useRef(true);
+  const overDarkRef = useRef(false);
+  const activeSectionRef = useRef<SectionId>('top');
+  const lastDarkMixRef = useRef(-1);
 
   // 日常陪伴状态
   const [dialogue, setDialogue] = useState<StudyDialogue>(() => {
@@ -265,14 +275,13 @@ export default function App() {
       rafId = 0;
       const vh = window.innerHeight || 900;
 
-      // 1) 首屏满屏盛夏铁道透明反白态检测 + 滚动连续暗房插值（消除色块硬切）
+      // 1) 首屏满屏盛夏铁道透明反白态检测 + 滚动连续暗房插值（仅在数值真实变化时写样式/状态，零冗余重渲染）
       if (mode === 'companion') {
         const studyEl = document.getElementById('section-study');
-        if (studyEl) {
-          const studyTop = studyEl.getBoundingClientRect().top;
-          setOverHeroMedia(studyTop > 56);
-        } else {
-          setOverHeroMedia(true);
+        const nextOverHero = studyEl ? studyEl.getBoundingClientRect().top > 56 : true;
+        if (nextOverHero !== overHeroRef.current) {
+          overHeroRef.current = nextOverHero;
+          setOverHeroMedia(nextOverHero);
         }
 
         const gallery = document.getElementById('section-gallery');
@@ -285,43 +294,64 @@ export default function App() {
           const rawMix = Math.min(enterT, exitT);
           const mix = rawMix * rawMix * (3 - 2 * rawMix);
 
-          shell.setAttribute('data-dark-mix', mix.toFixed(3));
-          shell.style.setProperty('--bg-canvas', lerpRgb([245, 242, 233], [8, 13, 26], mix));
-          shell.style.setProperty('--bg-paper-card', lerpRgb([251, 249, 243], [14, 22, 41], mix));
-          shell.style.setProperty('--bg-paper-inset', lerpRgb([236, 231, 219], [19, 29, 52], mix));
-          shell.style.setProperty('--bg-elevated', lerpRgb([236, 231, 219], [20, 31, 56], mix));
-          shell.style.setProperty('--ink-primary', lerpRgb([18, 24, 38], [246, 243, 235], mix));
-          shell.style.setProperty('--ink-secondary', lerpRgb([43, 52, 72], [212, 220, 235], mix));
-          shell.style.setProperty('--ink-muted', lerpRgb([74, 85, 104], [161, 175, 199], mix));
-          shell.style.setProperty('--ink-faint', lerpRgb([90, 101, 122], [139, 155, 183], mix));
-          shell.style.setProperty('--accent-blue', lerpRgb([27, 53, 120], [140, 178, 245], mix));
-          shell.style.setProperty(
-            '--line-hairline',
-            mix > 0.5
-              ? `rgba(246, 243, 235, ${(0.14 + (mix - 0.5) * 0.08).toFixed(3)})`
-              : `rgba(20, 26, 41, ${(0.12 + (0.5 - mix) * 0.04).toFixed(3)})`
-          );
-          shell.style.setProperty(
-            '--line-strong',
-            mix > 0.5 ? 'rgba(246, 243, 235, 0.38)' : 'rgba(20, 26, 41, 0.34)'
-          );
+          if (Math.abs(mix - lastDarkMixRef.current) > 0.002) {
+            lastDarkMixRef.current = mix;
+            shell.setAttribute('data-dark-mix', mix.toFixed(3));
+            shell.style.setProperty('--bg-canvas', lerpRgb([245, 242, 233], [8, 13, 26], mix));
+            shell.style.setProperty('--bg-paper-card', lerpRgb([251, 249, 243], [14, 22, 41], mix));
+            shell.style.setProperty('--bg-paper-inset', lerpRgb([236, 231, 219], [19, 29, 52], mix));
+            shell.style.setProperty('--bg-elevated', lerpRgb([236, 231, 219], [20, 31, 56], mix));
+            shell.style.setProperty('--ink-primary', lerpRgb([18, 24, 38], [246, 243, 235], mix));
+            shell.style.setProperty('--ink-secondary', lerpRgb([43, 52, 72], [212, 220, 235], mix));
+            shell.style.setProperty('--ink-muted', lerpRgb([74, 85, 104], [161, 175, 199], mix));
+            shell.style.setProperty('--ink-faint', lerpRgb([90, 101, 122], [139, 155, 183], mix));
+            shell.style.setProperty('--accent-blue', lerpRgb([27, 53, 120], [140, 178, 245], mix));
+            shell.style.setProperty(
+              '--line-hairline',
+              mix > 0.5
+                ? `rgba(246, 243, 235, ${(0.14 + (mix - 0.5) * 0.08).toFixed(3)})`
+                : `rgba(20, 26, 41, ${(0.12 + (0.5 - mix) * 0.04).toFixed(3)})`
+            );
+            shell.style.setProperty(
+              '--line-strong',
+              mix > 0.5 ? 'rgba(246, 243, 235, 0.38)' : 'rgba(20, 26, 41, 0.34)'
+            );
+          }
 
           const isDark = mix >= 0.45;
-          setOverDarkSection(isDark);
-          setOverDarkRuler(isDark);
+          if (isDark !== overDarkRef.current) {
+            overDarkRef.current = isDark;
+            setOverDarkSection(isDark);
+            setOverDarkRuler(isDark);
+          }
         } else {
+          if (lastDarkMixRef.current !== -1) {
+            lastDarkMixRef.current = -1;
+            clearContinuousVars();
+          }
+          if (overDarkRef.current) {
+            overDarkRef.current = false;
+            setOverDarkSection(false);
+            setOverDarkRuler(false);
+          }
+        }
+      } else {
+        if (lastDarkMixRef.current !== -1) {
+          lastDarkMixRef.current = -1;
           clearContinuousVars();
+        }
+        if (overHeroRef.current) {
+          overHeroRef.current = false;
+          setOverHeroMedia(false);
+        }
+        if (overDarkRef.current) {
+          overDarkRef.current = false;
           setOverDarkSection(false);
           setOverDarkRuler(false);
         }
-      } else {
-        clearContinuousVars();
-        setOverHeroMedia(false);
-        setOverDarkSection(false);
-        setOverDarkRuler(false);
       }
 
-      // 2) 当前所处章节索引（按视口 38% 基准线确定）
+      // 2) 当前所处章节索引（按视口 38% 基准线确定，仅章节切换时触发 setState）
       const probeY = vh * 0.38;
       let matched: SectionId = sections[0].id;
       for (const sec of sections) {
@@ -332,7 +362,10 @@ export default function App() {
           matched = sec.id;
         }
       }
-      setActiveSectionId(matched);
+      if (matched !== activeSectionRef.current) {
+        activeSectionRef.current = matched;
+        setActiveSectionId(matched);
+      }
     };
 
     const schedule = () => {
@@ -382,6 +415,7 @@ export default function App() {
         return;
       }
       e.preventDefault();
+      setImmersiveMounted(true);
       setImmersiveOpen((v) => !v);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -901,21 +935,28 @@ export default function App() {
         onChangeTime={handleChangeTime}
         onChangeSound={handleChangeSound}
         onToggleFullscreen={toggleFullscreen}
-        onOpenMenu={() => setMenuOpen(true)}
+        onOpenMenu={() => {
+          setMenuMounted(true);
+          setMenuOpen(true);
+        }}
         onScrollTop={() => handleNavigate(mode === 'scholar' ? 'focus-stage' : 'top', mode)}
       />
 
-      <CuratorialMenuOverlay
-        open={menuOpen}
-        mode={mode}
-        timeOfDay={timeOfDay}
-        ambientSound={ambientSound}
-        onClose={() => setMenuOpen(false)}
-        onNavigate={handleNavigate}
-        onChangeMode={handleChangeMode}
-        onChangeTime={handleChangeTime}
-        onChangeSound={handleChangeSound}
-      />
+      {menuMounted && (
+        <Suspense fallback={null}>
+          <CuratorialMenuOverlay
+            open={menuOpen}
+            mode={mode}
+            timeOfDay={timeOfDay}
+            ambientSound={ambientSound}
+            onClose={() => setMenuOpen(false)}
+            onNavigate={handleNavigate}
+            onChangeMode={handleChangeMode}
+            onChangeTime={handleChangeTime}
+            onChangeSound={handleChangeSound}
+          />
+        </Suspense>
+      )}
 
       {/* 桌面端右侧空间坐标标尺（随盛夏铁道首屏、深蓝暗房与 StandBy 专注自动适配） */}
       <SectionCoordinateRuler
@@ -929,7 +970,7 @@ export default function App() {
         onNavigate={handleNavigate}
       />
 
-      {/* 两套彻底分家的独立视图（轻柔淡入淡出过渡） */}
+      {/* 两套彻底分家的独立视图（按需代码分割 + 轻柔淡入淡出过渡） */}
       <main className="relative z-20">
         <AnimatePresence mode="wait">
           {mode === 'companion' ? (
@@ -954,20 +995,25 @@ export default function App() {
                 ref={companionContentRef}
                 className="relative z-20 bg-canvas text-ink shadow-[0_-24px_64px_rgba(6,16,36,0.28)]"
               >
-                <StudySection
-                  dialogue={dialogue}
-                  lastNoteReceipt={lastNoteReceipt}
-                  onFeedItem={(key) => triggerPropResponse(key)}
-                  onSubmitDadNote={handleSubmitDadNote}
-                  onOpenSecretLetter={() => setSecretOpen(true)}
-                />
+                <Suspense fallback={<div className="min-h-[60dvh] bg-canvas" />}>
+                  <StudySection
+                    dialogue={dialogue}
+                    lastNoteReceipt={lastNoteReceipt}
+                    onFeedItem={(key) => triggerPropResponse(key)}
+                    onSubmitDadNote={handleSubmitDadNote}
+                    onOpenSecretLetter={() => {
+                      setSecretMounted(true);
+                      setSecretOpen(true);
+                    }}
+                  />
 
-                <GallerySection />
+                  <GallerySection />
 
-                <NotesSection
-                  dadNotes={dadNotes}
-                  onScrollTop={() => handleNavigate('top', 'companion')}
-                />
+                  <NotesSection
+                    dadNotes={dadNotes}
+                    onScrollTop={() => handleNavigate('top', 'companion')}
+                  />
+                </Suspense>
               </div>
             </motion.div>
           ) : (
@@ -978,87 +1024,106 @@ export default function App() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             >
-              <FocusStageHero
-                timeOfDay={timeOfDay}
-                pureMode={pureMode}
-                scheme={scheme}
-                phase={phase}
-                cycleCompleted={cycleCompleted}
-                secondsLeft={secondsLeft}
-                totalSeconds={totalPhaseSeconds}
-                running={timerRunning}
-                autoContinue={autoContinue}
-                audioLinked={audioLinked}
-                linkedSoundType={linkedSoundType}
-                notifyEnabled={notifyEnabled}
-                notifySupported={notifySupported}
-                whisper={focusWhisper}
-                stats={focusStats}
-                tasks={tasks}
-                activeTask={activeTask}
-                onSelectScheme={handleSelectScheme}
-                onToggleRun={handleToggleRun}
-                onSkipPhase={handleSkipPhase}
-                onResetPhase={handleResetPhase}
-                onToggleAutoContinue={() => setAutoContinue((v) => !v)}
-                onToggleAudioLink={handleToggleAudioLink}
-                onCycleLinkedSound={handleCycleLinkedSound}
-                onToggleNotify={handleToggleNotify}
-                onCreateAndBindTask={handleCreateAndBindTask}
-                onBindExistingTask={handleBindExistingTask}
-                onToggleTaskDone={handleToggleTask}
-                onEnterImmersive={() => setImmersiveOpen(true)}
-                onTogglePureMode={() => setPureMode((v) => !v)}
-                onChangeMode={handleChangeMode}
-                onScrollToWorkbench={() => handleNavigate('workbench', 'scholar')}
-              />
+              <Suspense
+                fallback={
+                  <div className="flex min-h-[100dvh] items-center justify-center bg-canvas font-mono text-xs tracking-[0.22em] text-ink-muted">
+                    LOADING FOCUS STUDIO...
+                  </div>
+                }
+              >
+                <FocusStageHero
+                  timeOfDay={timeOfDay}
+                  pureMode={pureMode}
+                  scheme={scheme}
+                  phase={phase}
+                  cycleCompleted={cycleCompleted}
+                  secondsLeft={secondsLeft}
+                  totalSeconds={totalPhaseSeconds}
+                  running={timerRunning}
+                  autoContinue={autoContinue}
+                  audioLinked={audioLinked}
+                  linkedSoundType={linkedSoundType}
+                  notifyEnabled={notifyEnabled}
+                  notifySupported={notifySupported}
+                  whisper={focusWhisper}
+                  stats={focusStats}
+                  tasks={tasks}
+                  activeTask={activeTask}
+                  onSelectScheme={handleSelectScheme}
+                  onToggleRun={handleToggleRun}
+                  onSkipPhase={handleSkipPhase}
+                  onResetPhase={handleResetPhase}
+                  onToggleAutoContinue={() => setAutoContinue((v) => !v)}
+                  onToggleAudioLink={handleToggleAudioLink}
+                  onCycleLinkedSound={handleCycleLinkedSound}
+                  onToggleNotify={handleToggleNotify}
+                  onCreateAndBindTask={handleCreateAndBindTask}
+                  onBindExistingTask={handleBindExistingTask}
+                  onToggleTaskDone={handleToggleTask}
+                  onEnterImmersive={() => {
+                    setImmersiveMounted(true);
+                    setImmersiveOpen(true);
+                  }}
+                  onTogglePureMode={() => setPureMode((v) => !v)}
+                  onChangeMode={handleChangeMode}
+                  onScrollToWorkbench={() => handleNavigate('workbench', 'scholar')}
+                />
 
-              <WorkbenchSection
-                tasks={tasks}
-                activeTaskId={activeTask?.id ?? null}
-                scheme={scheme}
-                stats={focusStats}
-                onAddTask={handleAddTask}
-                onToggleTask={handleToggleTask}
-                onBindTask={handleBindExistingTask}
-                onRemoveTask={handleRemoveTask}
-              />
+                <WorkbenchSection
+                  tasks={tasks}
+                  activeTaskId={activeTask?.id ?? null}
+                  scheme={scheme}
+                  stats={focusStats}
+                  onAddTask={handleAddTask}
+                  onToggleTask={handleToggleTask}
+                  onBindTask={handleBindExistingTask}
+                  onRemoveTask={handleRemoveTask}
+                />
 
-              <PracticeSection
-                onScrollTop={() => handleNavigate('focus-stage', 'scholar')}
-              />
+                <PracticeSection
+                  onScrollTop={() => handleNavigate('focus-stage', 'scholar')}
+                />
+              </Suspense>
             </motion.div>
           )}
         </AnimatePresence>
       </main>
 
-      {/* 一键「沉浸伴学」全屏视图（Study With Me） */}
-      <ImmersiveFocusOverlay
-        open={immersiveOpen}
-        timeOfDay={timeOfDay}
-        ambientSound={ambientSound}
-        scheme={scheme}
-        phase={phase}
-        cycleCompleted={cycleCompleted}
-        secondsLeft={secondsLeft}
-        totalSeconds={totalPhaseSeconds}
-        running={timerRunning}
-        whisper={focusWhisper}
-        activeTask={activeTask}
-        onToggleRun={handleToggleRun}
-        onSkipPhase={handleSkipPhase}
-        onChangeTime={handleChangeTime}
-        onChangeSound={handleChangeSound}
-        onClose={() => setImmersiveOpen(false)}
-      />
+      {/* 一键「沉浸伴学」全屏视图（首次开启时按需加载） */}
+      {immersiveMounted && (
+        <Suspense fallback={null}>
+          <ImmersiveFocusOverlay
+            open={immersiveOpen}
+            timeOfDay={timeOfDay}
+            ambientSound={ambientSound}
+            scheme={scheme}
+            phase={phase}
+            cycleCompleted={cycleCompleted}
+            secondsLeft={secondsLeft}
+            totalSeconds={totalPhaseSeconds}
+            running={timerRunning}
+            whisper={focusWhisper}
+            activeTask={activeTask}
+            onToggleRun={handleToggleRun}
+            onSkipPhase={handleSkipPhase}
+            onChangeTime={handleChangeTime}
+            onChangeSound={handleChangeSound}
+            onClose={() => setImmersiveOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      {/* 珍珠发夹秘密信笺弹窗（视图 A 专属彩蛋） */}
-      <SecretLetterModal
-        open={secretOpen}
-        index={secretIndex}
-        onChangeIndex={setSecretIndex}
-        onClose={() => setSecretOpen(false)}
-      />
+      {/* 珍珠发夹秘密信笺弹窗（首次开启时按需加载） */}
+      {secretMounted && (
+        <Suspense fallback={null}>
+          <SecretLetterModal
+            open={secretOpen}
+            index={secretIndex}
+            onChangeIndex={setSecretIndex}
+            onClose={() => setSecretOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -76,47 +76,72 @@ export default function GallerySection() {
     }
   };
 
-  // 桌面端 Sticky 横向推轨 + 中央焦点动态放大（全 GPU transform/opacity，无 React 卡顿）
+  // 桌面端 Sticky 横向推轨 + 中央焦点动态放大（缓存几何尺寸，滚动帧零 layout 抖动、全 GPU transform/opacity）
   useEffect(() => {
     if (typeof window === 'undefined') return;
     let rafId = 0;
 
-    const updateHorizontalTrack = () => {
-      rafId = 0;
+    const metrics = {
+      isDesktop: false,
+      vw: 0,
+      vh: 0,
+      maxScroll: 0,
+      startOffset: 0,
+      maxTranslate: 0,
+      cardCenters: [] as number[],
+    };
+
+    const measureLayout = () => {
       const runway = runwayRef.current;
       const rail = railRef.current;
       if (!runway || !rail) return;
 
-      const isDesktop = window.innerWidth >= 1024;
-      if (!isDesktop) {
+      metrics.vw = window.innerWidth;
+      metrics.vh = window.innerHeight;
+      metrics.isDesktop = metrics.vw >= 1024;
+
+      if (!metrics.isDesktop) {
         rail.style.transform = '';
         cardRefs.current.forEach((card) => {
           if (!card) return;
           card.style.transform = '';
           card.style.opacity = '';
         });
+        metrics.cardCenters = [];
         return;
       }
 
-      const maxScroll = runway.offsetHeight - window.innerHeight;
-      if (maxScroll <= 10) return;
-      const rect = runway.getBoundingClientRect();
-      const progress = Math.max(0, Math.min(1, -rect.top / maxScroll));
-
-      // 让第 0 张与最后一张在滚动 0 与 1 时分别精确居中
-      const firstCard = cardRefs.current[0];
-      const lastCard = cardRefs.current[items.length - 1];
-      let maxTranslate = Math.max(0, rail.scrollWidth - window.innerWidth);
-      let startOffset = 0;
-
-      if (firstCard && lastCard) {
-        const firstCenter = firstCard.offsetLeft + firstCard.offsetWidth / 2;
-        const lastCenter = lastCard.offsetLeft + lastCard.offsetWidth / 2;
-        startOffset = window.innerWidth / 2 - firstCenter;
-        maxTranslate = Math.max(0, lastCenter - firstCenter);
+      metrics.maxScroll = Math.max(0, runway.offsetHeight - metrics.vh);
+      const centers: number[] = [];
+      for (let i = 0; i < items.length; i++) {
+        const card = cardRefs.current[i];
+        centers.push(card ? card.offsetLeft + card.offsetWidth / 2 : 0);
       }
+      metrics.cardCenters = centers;
 
-      const tx = startOffset - progress * maxTranslate;
+      if (centers.length > 0) {
+        const firstCenter = centers[0];
+        const lastCenter = centers[centers.length - 1];
+        metrics.startOffset = metrics.vw / 2 - firstCenter;
+        metrics.maxTranslate = Math.max(0, lastCenter - firstCenter);
+      } else {
+        metrics.startOffset = 0;
+        metrics.maxTranslate = Math.max(0, rail.scrollWidth - metrics.vw);
+      }
+    };
+
+    const updateHorizontalTrack = () => {
+      rafId = 0;
+      const runway = runwayRef.current;
+      const rail = railRef.current;
+      if (!runway || !rail || !metrics.isDesktop || metrics.maxScroll <= 10) return;
+
+      const rect = runway.getBoundingClientRect();
+      // 离屏跳过计算，降低非画廊区域滚动负载
+      if (rect.bottom < -180 || rect.top > metrics.vh + 180) return;
+
+      const progress = Math.max(0, Math.min(1, -rect.top / metrics.maxScroll));
+      const tx = metrics.startOffset - progress * metrics.maxTranslate;
       rail.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
 
       if (progressBarRef.current) {
@@ -124,15 +149,15 @@ export default function GallerySection() {
       }
 
       // 逐张计算距视口水平中轴的距离 -> 中央放大至 1.06，两侧柔和退后至 0.91 / opacity 0.45
-      const vpCenter = window.innerWidth / 2;
-      const falloff = Math.max(360, window.innerWidth * 0.46);
+      const vpCenter = metrics.vw / 2;
+      const falloff = Math.max(360, metrics.vw * 0.46);
       let nearestIdx = 0;
       let nearestDist = Infinity;
 
       for (let i = 0; i < items.length; i++) {
         const card = cardRefs.current[i];
         if (!card) continue;
-        const cardCenter = card.offsetLeft + card.offsetWidth / 2 + tx;
+        const cardCenter = (metrics.cardCenters[i] ?? 0) + tx;
         const dist = Math.abs(cardCenter - vpCenter);
         if (dist < nearestDist) {
           nearestDist = dist;
@@ -156,14 +181,20 @@ export default function GallerySection() {
       if (!rafId) rafId = window.requestAnimationFrame(updateHorizontalTrack);
     };
 
+    const onResize = () => {
+      measureLayout();
+      schedule();
+    };
+
+    measureLayout();
     schedule();
     window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('resize', onResize);
     };
   }, [items]);
 
@@ -313,6 +344,7 @@ export default function GallerySection() {
                         src={item.src}
                         alt={item.title}
                         loading="lazy"
+                        decoding="async"
                         className="max-h-full max-w-full object-contain"
                       />
                     </div>
@@ -461,6 +493,7 @@ export default function GallerySection() {
                     <img
                       src={current.src}
                       alt={current.title}
+                      decoding="async"
                       className="max-h-[76dvh] max-w-[82vw] object-contain"
                     />
                   </div>

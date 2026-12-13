@@ -107,6 +107,8 @@ export default function StudySection({
                 <img
                   src={SITE_META.avatar}
                   alt="零源头像"
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -271,6 +273,8 @@ export default function StudySection({
               <img
                 src={SITE_META.turnaroundSheet}
                 alt="零源高清角色设定三视图（正面、侧面、背面）"
+                loading="lazy"
+                decoding="async"
                 className="w-full object-contain"
               />
             </div>
@@ -450,6 +454,8 @@ export default function StudySection({
                   <img
                     src={SITE_META.turnaroundSheet}
                     alt="零源高清三视图"
+                    loading="lazy"
+                    decoding="async"
                     className="max-h-[82dvh] max-w-[92vw] bg-[#FAF8F0] object-contain p-2"
                   />
                 </div>

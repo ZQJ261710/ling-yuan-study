@@ -6,6 +6,7 @@ import {
   HOME_PLATES,
   POMODORO_SCHEMES,
   TIME_LABELS,
+  formatPomodoroClock,
   type AmbientSoundKey,
   type DeskTask,
   type PomodoroPhase,
@@ -16,7 +17,6 @@ import {
   getClickOriginFromEvent,
   type InkTransitionOrigin,
 } from '../utils/themeTransition';
-import { formatPomodoroClock } from './FocusStageHero';
 import { AudioWaveBars } from './HairlineDecor';
 import HeroKomorebiLayer from './HeroKomorebiLayer';
 
@@ -188,6 +188,8 @@ export default function ImmersiveFocusOverlay({
                 <img
                   src={HOME_PLATES.study.src}
                   alt={HOME_PLATES.study.alt}
+                  loading="lazy"
+                  decoding="async"
                   className={`relative h-full w-full select-none object-contain ${
                     isNight ? 'plate-blend-night' : 'plate-blend-day-ivory'
                   }`}
