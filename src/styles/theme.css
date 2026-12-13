@@ -775,3 +775,61 @@ html.is-ink-transitioning section {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ============================================================================
+ * 11. 日系电影海报宽银幕开场 · 1px 细线框从左向右扫满触发器
+ * ============================================================================ */
+.cinema-gate-btn {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--gate-ink);
+  background-color: transparent;
+  color: var(--gate-ink);
+  transition:
+    color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cinema-gate-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--gate-fill);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0;
+}
+
+.cinema-gate-btn:hover,
+.cinema-gate-btn:focus-visible {
+  color: var(--gate-hover-ink);
+  border-color: var(--gate-fill);
+}
+
+.cinema-gate-btn:hover::before,
+.cinema-gate-btn:focus-visible::before {
+  transform: scaleX(1);
+}
+
+.cinema-gate-btn:active {
+  transform: scale(0.985);
+}
+
+.cinema-gate-btn .cinema-gate-arrow {
+  display: inline-block;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cinema-gate-btn:hover .cinema-gate-arrow,
+.cinema-gate-btn:focus-visible .cinema-gate-arrow {
+  transform: translate3d(3px, -3px, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinema-gate-btn::before,
+  .cinema-gate-btn .cinema-gate-arrow {
+    transition: none;
+  }
+}

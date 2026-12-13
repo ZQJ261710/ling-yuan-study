@@ -67,23 +67,20 @@ export function hasSeenFullscreenPrologue(): boolean {
 }
 
 /**
- * 决定本次开场演出的运行模式：
- * - 'full-choice'：桌面端首次会话 + 支持原生全屏 + 当前未全屏 → 完整三段式（00→100 → 无框全屏选择 → 750ms 上下对开拉幕）
- * - 'quick-return'：同会话内刷新页面 → 跳过全屏选择，直接利落 0.55s 快速拉幕
- * - 'mobile-auto'：移动端或不支持 Fullscreen API（如 iOS Safari）/ 已处全屏 → 00→100 完成后直接自动对开拉幕，绝不展示无效按钮
+ * 决定宽银幕开场演出的模式：
+ * - 'full-choice'：桌面端（> 768px + 精细指针）首次会话且支持原生全屏 → 展开宽银幕后等待用户选择「全屏进入 / 窗口浏览」
+ * - 'auto-expand'：移动端（<= 768px）、不支持全屏（如 iOS Safari）、已处全屏或同会话刷新 → 展开宽银幕停顿 0.35s 后自动扩幕至全屏
  */
-export function resolveOpeningEntryMode(): 'full-choice' | 'mobile-auto' | 'quick-return' {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return 'mobile-auto';
-  const seen = hasSeenFullscreenPrologue();
+export function resolveOpeningEntryMode(): 'full-choice' | 'auto-expand' {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return 'auto-expand';
+  if (hasSeenFullscreenPrologue()) return 'auto-expand';
   const isDesktop =
     (window.matchMedia?.('(pointer: fine) and (hover: hover)').matches ?? false) &&
-    window.innerWidth >= 1024;
-
-  if (seen) return 'quick-return';
+    window.innerWidth > 768;
   if (isDesktop && isFullscreenSupported() && !getActiveFullscreenElement()) {
     return 'full-choice';
   }
-  return 'mobile-auto';
+  return 'auto-expand';
 }
 
 export function markFullscreenPrologueSeen(): void {

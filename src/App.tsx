@@ -44,6 +44,7 @@ import {
 import CustomInkCursor from './components/CustomInkCursor';
 import FloatingHeader from './components/FloatingHeader';
 import FullscreenEntryCurtain, {
+  type CinemaGateStage,
   type OpeningEntryMode,
 } from './components/FullscreenEntryCurtain';
 import HeroSection from './components/HeroSection';
@@ -125,8 +126,10 @@ function readStoredTasks(): DeskTask[] {
 
 export default function App() {
   const [openingEntryMode] = useState<OpeningEntryMode>(() => resolveOpeningEntryMode());
-  const [prologueOpen, setPrologueOpen] = useState<boolean>(true);
-  const [revealed, setRevealed] = useState<boolean>(false);
+  const [gateStage, setGateStage] = useState<CinemaGateStage>('slit');
+  const [uiRevealed, setUiRevealed] = useState<boolean>(false);
+  const prologueOpen = gateStage !== 'done';
+  const expandTimersRef = useRef<number[]>([]);
   const {
     supported: fullscreenSupported,
     isFullscreen,
@@ -470,11 +473,12 @@ export default function App() {
     }
   }, [timerRunning, secondsLeft, phase]);
 
-  // 卸载清理音频与标题
+  // 卸载清理音频、标题与扩幕定时器
   useEffect(() => {
     return () => {
       document.title = DEFAULT_PAGE_TITLE;
       disposeStudyAudio();
+      expandTimersRef.current.forEach((id) => window.clearTimeout(id));
     };
   }, []);
 
@@ -606,14 +610,53 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, [timerRunning, sendOptionalNotification]);
 
-  const handleRevealStart = useCallback(() => {
-    markFullscreenPrologueSeen();
-    setRevealed(true);
+  const handleGateFrameOpen = useCallback(() => {
+    setGateStage((curr) => (curr === 'slit' ? 'frame' : curr));
   }, []);
 
-  const handlePrologueComplete = useCallback(() => {
-    setPrologueOpen(false);
-  }, []);
+  const handleGateStartExpand = useCallback(
+    (withFullscreen: boolean) => {
+      // 点击事件内同步调用原生全屏请求（保留浏览器用户手势权限，被拦截时静默降级）
+      if (withFullscreen) {
+        enterFullscreen();
+      }
+      markFullscreenPrologueSeen();
+
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
+      expandTimersRef.current.forEach((id) => window.clearTimeout(id));
+      expandTimersRef.current = [];
+
+      if (prefersReduced) {
+        setUiRevealed(true);
+        setGateStage('done');
+        return;
+      }
+
+      // 1) 顶部与底部海报排版文字 240ms 向边缘滑出淡出
+      setGateStage('exiting-text');
+
+      // 2) 紧接着宽银幕由 inset(10% 5% 29% 5%) 820ms 丝滑撑满 inset(0% 0% 0% 0%)
+      const tExpand = window.setTimeout(() => {
+        setGateStage('expanding');
+      }, 220);
+
+      // 3) 扩幕接近尾声（约 550ms 处）柔和显影 logo.webp、顶栏与底部双路径引导栏
+      const tRevealUi = window.setTimeout(() => {
+        setUiRevealed(true);
+      }, 220 + 550);
+
+      // 4) 扩幕结束彻底卸载开屏文字层 DOM 并移除 clip-path，正式激活 4 层鼠标视差
+      const tDone = window.setTimeout(() => {
+        setGateStage('done');
+      }, 220 + 860);
+
+      expandTimersRef.current = [tExpand, tRevealUi, tDone];
+    },
+    [enterFullscreen]
+  );
 
   // 主视图切换（温和淡入淡出并回到顶部，绝不中断正在播放的白噪音）
   const handleChangeMode = useCallback(
@@ -903,10 +946,10 @@ export default function App() {
       {prologueOpen && (
         <FullscreenEntryCurtain
           entryMode={openingEntryMode}
+          stage={gateStage}
           timeOfDay={timeOfDay}
-          onEnterFullscreen={enterFullscreen}
-          onRevealStart={handleRevealStart}
-          onComplete={handlePrologueComplete}
+          onFrameOpen={handleGateFrameOpen}
+          onStartExpand={handleGateStartExpand}
         />
       )}
       <CustomInkCursor
@@ -926,7 +969,7 @@ export default function App() {
         overDarkSection={overDarkSection}
         overHeroMedia={mode === 'companion' && overHeroMedia}
         focusDimmed={mode === 'scholar' && timerRunning && !menuOpen}
-        hidden={!revealed}
+        hidden={!uiRevealed}
         fullscreenSupported={fullscreenSupported}
         isFullscreen={isFullscreen}
         onChangeMode={handleChangeMode}
@@ -963,7 +1006,7 @@ export default function App() {
         activeSectionId={activeSectionId}
         overDarkSection={overDarkRuler}
         overHeroMedia={mode === 'companion' && overHeroMedia}
-        hidden={pureMode || menuOpen || immersiveOpen || prologueOpen}
+        hidden={pureMode || menuOpen || immersiveOpen || !uiRevealed}
         focusDimmed={mode === 'scholar' && timerRunning}
         onNavigate={handleNavigate}
       />
@@ -980,7 +1023,8 @@ export default function App() {
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             >
               <HeroSection
-                revealed={revealed}
+                gateStage={gateStage}
+                uiRevealed={uiRevealed}
                 timeOfDay={timeOfDay}
                 pureMode={pureMode}
                 onChangeMode={handleChangeMode}
