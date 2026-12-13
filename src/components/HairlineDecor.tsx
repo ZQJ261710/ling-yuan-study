@@ -62,28 +62,59 @@ export function DiamondAnchorMark({ active, night }: { active?: boolean; night?:
 }
 
 /**
- * 3 根极简 1px 跳动环境音声纹细线
+ * 3 根极简跳动环境音声纹细线（支持 header 高辨识居中态与面板紧凑态）
  */
-export function AudioWaveBars({ active }: { active: boolean }) {
+export function AudioWaveBars({
+  active,
+  size = 'md',
+}: {
+  active: boolean;
+  size?: 'sm' | 'md';
+}) {
+  const isMd = size === 'md';
   return (
-    <span className="inline-flex h-3 items-end gap-[2.5px]" aria-hidden="true">
+    <span
+      className={`inline-flex items-center justify-center ${
+        isMd ? 'h-4 gap-[3px]' : 'h-3.5 gap-[2.5px]'
+      }`}
+      aria-hidden="true"
+    >
       {[0, 1, 2].map((i) => (
         <motion.span
           key={i}
-          className={`block w-[1.2px] transition-colors duration-300 ${
-            active ? 'bg-nebula' : 'bg-ink-faint'
+          className={`block transition-colors duration-300 ${
+            isMd ? 'w-[2px]' : 'w-[1.5px]'
           }`}
+          style={{
+            backgroundColor: active ? 'var(--accent-blue)' : 'var(--ink-primary)',
+            opacity: active ? 1 : 0.9,
+          }}
           animate={
             active
               ? {
-                  height:
-                    i === 0
-                      ? ['4px', '10px', '5px']
+                  height: isMd
+                    ? i === 0
+                      ? ['6px', '14px', '7px']
                       : i === 1
-                        ? ['9px', '4px', '12px']
+                        ? ['13px', '6px', '15px']
+                        : ['7px', '13px', '6px']
+                    : i === 0
+                      ? ['4px', '11px', '5px']
+                      : i === 1
+                        ? ['10px', '4px', '12px']
                         : ['5px', '11px', '4px'],
                 }
-              : { height: i === 1 ? '6px' : '4px' }
+              : {
+                  height: isMd
+                    ? i === 1
+                      ? '13px'
+                      : i === 0
+                        ? '7px'
+                        : '10px'
+                    : i === 1
+                      ? '9px'
+                      : '5px',
+                }
           }
           transition={
             active
@@ -93,6 +124,59 @@ export function AudioWaveBars({ active }: { active: boolean }) {
         />
       ))}
     </span>
+  );
+}
+
+/**
+ * 极简 1px 观画取景框线稿（用于首屏「纯净」视图按钮）
+ */
+export function PureViewHairline({ className = 'h-3.5 w-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.15"
+      aria-hidden="true"
+    >
+      <path d="M2 5.5V2H5.5M10.5 2H14V5.5M14 10.5V14H10.5M5.5 14H2V10.5" strokeLinecap="square" />
+      <circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+/**
+ * 极简 1px 全屏 / 退出全屏取景角标线稿
+ */
+export function FullscreenHairline({
+  isFullscreen,
+  className = 'h-3.5 w-3.5',
+}: {
+  isFullscreen: boolean;
+  className?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      aria-hidden="true"
+    >
+      {isFullscreen ? (
+        <path
+          d="M5.5 2V5.5H2M10.5 2V5.5H14M14 10.5H10.5V14M2 10.5H5.5V14"
+          strokeLinecap="square"
+        />
+      ) : (
+        <path
+          d="M2 5.5V2H5.5M10.5 2H14V5.5M14 10.5V14H10.5M5.5 14H2V10.5"
+          strokeLinecap="square"
+        />
+      )}
+    </svg>
   );
 }
 

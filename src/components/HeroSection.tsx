@@ -6,6 +6,7 @@ import {
   type StudyMode,
   type TimeOfDay,
 } from '../data/lingyuanData';
+import { PureViewHairline } from './HairlineDecor';
 
 interface HeroSectionProps {
   revealed: boolean;
@@ -315,23 +316,23 @@ export default function HeroSection({
           ))}
         </div>
 
-        {/* Layer 2 (z-2)：零源与垂耳兔透明立绘层（底部预留安全出血，绝不露切割边） */}
+        {/* Layer 2 (z-2)：零源与垂耳兔透明立绘层（顶部预留安全呼吸带保护呆毛不撞顶栏，底部安全出血绝不露切割边） */}
         <motion.div
           initial={reducedMotion ? false : { opacity: 0, scale: 1.03 }}
           animate={{ opacity: isShown ? 1 : 0, scale: isShown ? 1 : 1.03 }}
           transition={{ duration: reducedMotion ? 0 : 0.85, ease: EASE_OUT_EXPO }}
-          className="pointer-events-none absolute inset-x-0 -bottom-[28px] top-0 z-[2]"
+          className="pointer-events-none absolute inset-x-0 -bottom-[32px] top-[58px] z-[2] md:top-[clamp(62px,6.8vh,76px)]"
         >
           <div
             ref={charLayerRef}
             data-hero-layer="character"
             className="h-full w-full origin-bottom will-change-transform"
           >
-            <div className="summer-char-float h-full w-full">
+            <div className="summer-char-float h-full w-full md:flex md:items-end md:justify-center">
               <img
                 src={SUMMER_HERO_ASSETS.character}
                 alt="风吹银发、怀抱米白垂耳兔的零源透明立绘"
-                className="h-full w-full select-none object-cover object-[30%_bottom] transition-[filter] duration-700 md:object-bottom"
+                className="h-full w-full select-none object-cover object-[30%_bottom] transition-[filter] duration-700 md:w-auto md:max-w-none md:shrink-0 md:object-contain md:object-bottom"
                 style={{ filter: charFilter }}
                 draggable={false}
               />
@@ -404,16 +405,20 @@ export default function HeroSection({
           ))}
         </div>
 
-        {/* 底部柔和暗部托底渐变，保障底部双路径行动栏 100% 高可读性且绝不挡脸 */}
+        {/* 底部平滑暗幕托底渐变，保障左下文案在铁道黑黄条纹之上依然高可读 */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-[8] h-44 bg-gradient-to-t from-[#050E1F]/80 via-[#050E1F]/35 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-[8] h-52"
+          style={{
+            background:
+              'linear-gradient(to top, rgba(6, 11, 24, 0.74) 0%, rgba(6, 11, 24, 0.28) 55%, transparent 100%)',
+          }}
         />
 
-        {/* 底部 3 秒看懂的双路径 HCI 引导浮层（严格避开人物脸部与右下 logo.png） */}
+        {/* 底部 3 秒看懂的双路径 HCI 引导浮层（严格避开人物脸部、logo.png 与右下角虚化泡泡） */}
         <div
           ref={hudDockRef}
-          className={`absolute inset-x-0 bottom-0 z-[10] px-5 pb-4 pt-3 transition-opacity duration-500 sm:px-8 sm:pb-5 sm:pt-6 md:px-10 md:pb-6 lg:px-14 xl:pr-32 ${
+          className={`absolute inset-x-0 bottom-0 z-[10] px-5 pb-4 pt-3 transition-opacity duration-500 sm:px-8 sm:pb-5 sm:pt-6 md:px-10 md:pb-6 lg:px-14 xl:pr-24 2xl:pr-28 ${
             pureMode ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
         >
@@ -421,7 +426,7 @@ export default function HeroSection({
             {/* 左下：极简时令编目 + 一句话定位 */}
             <div
               data-hero-block="hero-meta"
-              className="min-w-0 max-w-[460px] drop-shadow-[0_1px_6px_rgba(4,10,24,0.85)]"
+              className="min-w-0 max-w-[460px] drop-shadow-[0_1px_8px_rgba(4,10,24,0.92)]"
             >
               <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#FAF8F0]/90">
                 <span>{sceneBadge.code}</span>
@@ -435,10 +440,10 @@ export default function HeroSection({
               </p>
             </div>
 
-            {/* 右下：高对比双路径行动按钮 + 纯净开关 */}
+            {/* 右下：高对比双路径行动按钮 + 同基线对齐纯净观画开关 */}
             <div
               data-hero-block="cta-row"
-              className="flex flex-wrap items-center gap-2.5 sm:gap-3 md:justify-end"
+              className="flex flex-wrap items-center gap-2.5 sm:gap-3 md:flex-nowrap md:justify-end"
             >
               <button
                 type="button"
@@ -459,7 +464,7 @@ export default function HeroSection({
               <button
                 type="button"
                 onClick={() => onChangeMode('scholar')}
-                className="btn-secondary-press inline-flex h-[44px] w-full items-center justify-center whitespace-nowrap border border-[#FAF8F0]/75 bg-[#081326]/50 px-5 font-mincho text-[13px] font-medium tracking-[0.12em] text-[#FAF8F0] backdrop-blur-md transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0] hover:text-[#081326] sm:h-[48px] sm:w-auto sm:text-[13.5px]"
+                className="btn-secondary-press inline-flex h-[44px] w-full items-center justify-center whitespace-nowrap border border-[#FAF8F0]/75 bg-[#081326]/55 px-5 font-mincho text-[13px] font-medium tracking-[0.12em] text-[#FAF8F0] backdrop-blur-md transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0] hover:text-[#081326] sm:h-[48px] sm:w-auto sm:text-[13.5px]"
               >
                 进入「小小优等生」番茄钟 →
               </button>
@@ -468,9 +473,11 @@ export default function HeroSection({
                 type="button"
                 onClick={onTogglePureMode}
                 aria-pressed={pureMode}
-                className="ink-link-underline ml-1 hidden whitespace-nowrap pb-0.5 font-mincho text-[13px] text-[#FAF8F0]/80 transition-colors hover:text-[#FAF8F0] sm:inline-flex"
+                aria-label="切换纯净观画模式"
+                className="btn-secondary-press hidden h-[44px] items-center justify-center gap-2 whitespace-nowrap border border-[#FAF8F0]/45 bg-[#081326]/45 px-4 font-mincho text-[13px] tracking-[0.14em] text-[#FAF8F0]/90 backdrop-blur-md transition-colors hover:border-[#FAF8F0] hover:bg-[#FAF8F0]/15 hover:text-[#FAF8F0] sm:inline-flex sm:h-[48px]"
               >
-                纯净
+                <PureViewHairline className="h-3.5 w-3.5 opacity-85" />
+                <span>纯净</span>
               </button>
             </div>
           </div>
