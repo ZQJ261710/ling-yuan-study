@@ -252,6 +252,20 @@ export function useStudyCloud(scholar: boolean) {
     } catch { return; }
   };
 
+  const chat = async (prompt: string) => {
+    const auth = owner.current;
+    if (!auth) return;
+    try {
+      const reply = await api<{ text: string; source: 'llm' | 'fallback' }>(
+        '/ai/chat', auth.access_token, { prompt });
+      if (owner.current === auth && reply.source === 'llm' && typeof reply.text === 'string') {
+        return reply.text.trim();
+      }
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) fail(auth, error);
+    }
+  };
+
   const editMemory = async (patch: Memory | { clear: true }) => {
     const auth = owner.current;
     if (!auth) return false;
@@ -270,7 +284,7 @@ export function useStudyCloud(scholar: boolean) {
   };
 
   return { account, space, message, online, drawer, setDrawer, memory, editMemory, line,
-    setTasks, finish, prefer, breakdown, authenticate, logout, sync };
+    setTasks, finish, prefer, breakdown, chat, authenticate, logout, sync };
 }
 
 export type StudyCloud = ReturnType<typeof useStudyCloud>;

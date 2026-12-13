@@ -1080,6 +1080,7 @@ export default function App() {
                 <WorkbenchSection
                   key={'work-' + (account?.user.id ?? 'guest')}
                   onBreakdown={account ? cloud.breakdown : undefined}
+                  onChat={account ? cloud.chat : undefined}
                   tasks={tasks}
                   activeTaskId={activeTask?.id ?? null}
                   scheme={scheme}

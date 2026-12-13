@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   ARCHIVE_TEMPLATES,
   POMODORO_SCHEMES,
-  askLingYuanDesk,
+  replyLocally,
   buildGoalBreakdownLine,
   type DeskReply,
   type DeskTask,
@@ -15,6 +15,7 @@ import ScrollReveal from './ScrollReveal';
 
 interface WorkbenchSectionProps {
   onBreakdown?: (task: DeskTask) => Promise<string[] | undefined>;
+  onChat?: (prompt: string) => Promise<string | undefined>;
   tasks: DeskTask[];
   activeTaskId: string | null;
   scheme: PomodoroSchemeKey;
@@ -34,6 +35,7 @@ const SCHOLAR_TEMPLATES = ARCHIVE_TEMPLATES.filter((t) => t.id !== 'tpl-commissi
  */
 export default function WorkbenchSection({
   onBreakdown,
+  onChat,
   tasks,
   activeTaskId,
   scheme,
@@ -88,9 +90,16 @@ export default function WorkbenchSection({
     if (!cleaned || loading) return;
     setLoading('question');
     try {
-      const res = await askLingYuanDesk(cleaned);
-      setBreakdownReply(res);
-      setQuestion('');
+      const text = await onChat?.(cleaned);
+      setBreakdownReply(text ? {
+        id: `reply-${Date.now()}`,
+        honestFallback: false,
+        opening: '',
+        body: text,
+        closing: '',
+        timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+      } : replyLocally(cleaned));
+      setQuestion(current => current.trim() === cleaned ? '' : current);
     } finally {
       setLoading(null);
     }
@@ -243,9 +252,10 @@ export default function WorkbenchSection({
               <input
                 type="text"
                 value={question}
+                maxLength={2000}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="或输入代码报错 / 复杂事项，按步骤拆开……"
-                aria-label="输入需要拆解的问题"
+                placeholder="问零源一句，也可以请她拆步骤……"
+                aria-label="给零源的消息"
                 className="flex-1 border-b border-hairline-strong bg-transparent pb-1.5 text-xs text-ink placeholder:text-ink-faint focus:border-nebula focus:outline-none"
               />
               <button
@@ -253,7 +263,7 @@ export default function WorkbenchSection({
                 disabled={!question.trim() || !!loading}
                 className="whitespace-nowrap border border-hairline-strong px-4 py-1.5 font-mincho text-xs tracking-[0.16em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-canvas disabled:opacity-35"
               >
-                {loading === 'question' ? '整理中…' : '拆步骤'}
+                {loading === 'question' ? '整理中…' : '发送'}
               </button>
             </form>
 
@@ -263,7 +273,7 @@ export default function WorkbenchSection({
               </ol>
             )}
             {breakdownReply && (
-              <div className="mt-5 border-l border-cobalt pl-4">
+              <div role="status" className="mt-5 border-l border-cobalt pl-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="font-mincho text-xs tracking-[0.18em] text-ink">零源</span>
@@ -273,11 +283,11 @@ export default function WorkbenchSection({
                     {breakdownReply.timestamp}
                   </span>
                 </div>
-                <p className="mt-2 font-mincho text-xs text-ink">{breakdownReply.opening}</p>
-                <div className="mt-2 whitespace-pre-line text-[13px] leading-7 text-ink-secondary">
+                {breakdownReply.opening && <p className="mt-2 font-mincho text-xs text-ink">{breakdownReply.opening}</p>}
+                <div className="mt-2 whitespace-pre-line break-words text-[13px] leading-7 text-ink-secondary">
                   {breakdownReply.body}
                 </div>
-                <p className="mt-2 text-xs text-ink-muted">“{breakdownReply.closing}”</p>
+                {breakdownReply.closing && <p className="mt-2 text-xs text-ink-muted">“{breakdownReply.closing}”</p>}
               </div>
             )}
           </div>

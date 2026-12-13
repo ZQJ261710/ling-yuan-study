@@ -30,7 +30,16 @@ class FakeProvider(BaseHTTPRequestHandler):
         if request["model"] == "slow":
             time.sleep(.5)
             return
-        answer = json.dumps({"choices": [{"message": {"content": "从第三页接着读吧。"}}]}).encode()
+        context = json.loads(request["messages"][1]["content"])
+        reply = "从第三页接着读吧。"
+        if "问题" in context:
+            assert context["问题"] == "早上好"
+            assert "你是零源" in request["messages"][0]["content"]
+            assert context["称呼"] == "friend-a"
+            assert context["记忆"]["profile_summary"] == "准备物理竞赛"
+            assert "数学" not in str(context)
+            reply = "早上好。\n物理竞赛复习从昨天标出的那道题开始吧。"
+        answer = json.dumps({"choices": [{"message": {"content": reply}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -54,6 +63,11 @@ def check(client, config):
     register("friend-a", status=409)
     call("/auth/login", {"username": "friend-a", "password": PASSWORD})
     print("PASS invite / auth", flush=True)
+    prompt = {"prompt": "早上好"}
+    call("/ai/chat", prompt, status=401)
+    call("/ai/chat", {"prompt": " "}, a, 422)
+    call("/ai/chat", {"prompt": "x" * 2001}, a, 422)
+    assert call("/ai/chat", prompt, a)["source"] == "fallback"
     for token, name in [(a, "英语阅读"), (b, "数学练习")]:
         call("/tasks", {"id": "same", "title": name}, token)
         session = {"id": "round", "task_id": "same", "duration_minutes": 25}
@@ -98,14 +112,19 @@ def check(client, config):
         threading.Thread(target=provider.serve_forever, daemon=True).start()
         config.write_text(f"LLM_API_KEY=mock\nLLM_BASE_URL=http://127.0.0.1:{provider.server_port}/v1\n"
                           "LLM_MODEL=mock\nAI_DAILY_LIMIT_PER_USER=1\n", encoding="utf-8")
-        assert call("/ai/greeting?local_hour=13", token=a)["source"] == "llm"
-        assert call("/ai/greeting?local_hour=14", token=a)["cached"]
+        call("/memory", {"profile_summary": "准备物理竞赛"}, a, method="PATCH")
+        result = call("/ai/chat", {"prompt": "  早上好  "}, a)
+        assert result["source"] == "llm" and "\n物理竞赛" in result["text"]
         assert call("/ai/greeting?local_hour=20", token=a)["source"] == "fallback"
+        assert call("/ai/greeting?local_hour=13", token=b)["source"] == "llm"
+        assert call("/ai/greeting?local_hour=14", token=b)["cached"]
+        assert call("/ai/chat", prompt, b)["source"] == "fallback"
         config.write_text(config.read_text(encoding="utf-8").replace("MODEL=mock", "MODEL=slow")
+                          .replace("AI_DAILY_LIMIT_PER_USER=1", "AI_DAILY_LIMIT_PER_USER=2")
                           + "LLM_TIMEOUT_SECONDS=0.1\n", encoding="utf-8")
-        assert call("/ai/greeting?local_hour=20", token=b)["source"] == "fallback"
+        assert call("/ai/chat", prompt, a)["source"] == "fallback"
         provider.shutdown()
-    print("PASS hot reload / quota / timeout", flush=True)
+    print("PASS chat auth / memory / shared quota / hot reload / timeout", flush=True)
 
 
 if __name__ == "__main__":

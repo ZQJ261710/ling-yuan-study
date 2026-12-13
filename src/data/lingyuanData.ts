@@ -1323,39 +1323,21 @@ export function buildGoalBreakdownLine(goalText: string): string {
   return `围绕「${cleanGoal}」拆成三步：1. 先花三分钟列出最小完成标准，不加额外需求；2. 集中二十分钟只推进核心主干，别中途切窗口；3. 最后两分钟自查结果并在工作台勾掉它。`;
 }
 
-/**
- * 预留外部 LLM API 接入函数：
- * 配置环境变量 VITE_LINGYUAN_API_URL 后自动走真实接口（POST { prompt, mode: 'scholar' }），
- * 未配置时默认运行本地严谨拆解与诚实说明机制（无旁白腔）。
- */
-export async function askLingYuanDesk(question: string): Promise<DeskReply> {
+/** 访客或云端不可用时，由工作台提供本地回复。 */
+export function replyLocally(question: string): DeskReply {
   const trimmed = question.trim();
-  const apiUrl = import.meta.env.VITE_LINGYUAN_API_URL as string | undefined;
   const now = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
 
-  if (apiUrl) {
-    try {
-      const res = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: trimmed, mode: 'scholar' }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as Partial<DeskReply>;
-        if (data.body) {
-          return {
-            id: `reply-${Date.now()}`,
-            honestFallback: Boolean(data.honestFallback),
-            opening: data.opening ?? '交给我吧，按步骤理清楚：',
-            body: data.body,
-            closing: data.closing ?? '整理好了，有要补充的直接接着说。',
-            timestamp: now,
-          };
-        }
-      }
-    } catch {
-      // 外部接口暂不可达时优雅降级
-    }
+  const greeting = trimmed.match(/^(早上好|下午好|晚上好|你好|早安|晚安)[呀啊。！!~～]*$/)?.[1];
+  if (greeting) {
+    return {
+      id: `reply-${Date.now()}`,
+      honestFallback: true,
+      opening: '本机回复',
+      body: greeting === '晚安' ? '晚安。给明天留一句从哪接着做，就合上书吧。' : `${greeting}。今天想先从哪件事开始？`,
+      closing: '',
+      timestamp: now,
+    };
   }
 
   const lower = trimmed.toLowerCase();
@@ -1381,7 +1363,7 @@ export async function askLingYuanDesk(question: string): Promise<DeskReply> {
       id: `reply-${Date.now()}`,
       honestFallback: true,
       opening: '这一块我查不到，不能乱猜。',
-      body: `「${trimmed}」属于需要联网查询的实时信息。当前页面运行在离线静态模式下，没有接外部检索工具，无法核实准确数字。\n\n建议处理方式：\n1. 直接到对应实时数据源确认最新数值；\n2. 后续在环境变量中配置 VITE_LINGYUAN_API_URL 接入带检索能力的接口后再查。`,
+      body: '这条信息需要实时核实，可以先查对应的原始数据来源。',
       closing: '宁可老实说不知道，也不编数字耽误你。',
       timestamp: now,
     };
@@ -1423,9 +1405,9 @@ export async function askLingYuanDesk(question: string): Promise<DeskReply> {
   return {
     id: `reply-${Date.now()}`,
     honestFallback: true,
-    opening: '这个超出本地演示范围了，我不敢瞎编。',
-    body: `关于「${trimmed}」，当前离线工作台没有可靠依据可以直接下结论。\n\n离线模式下可以直接帮你拆解的方向：\n1. 代码报错与 Bug 排查步骤；\n2. 任务拆解与专注计划；\n3. 角色约稿锚点与色值核对。`,
-    closing: '等后面接上真实 API，再帮你查更宽的资料。',
+    opening: '本机回复',
+    body: '这题我现在答不了。你可以贴一段报错，或者告诉我哪项待办需要拆成几步。',
+    closing: '',
     timestamp: now,
   };
 }
