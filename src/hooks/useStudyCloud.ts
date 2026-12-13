@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTodayDateKey, type DeskTask, type FocusLedgerEntry } from '../data/lingyuanData';
 import {
-  api, apiBase, authKey, cacheKey, changeTasks, CloudError, emptySpace, emptyStats,
+  api, apiBase, authKey, cacheKey, changeTasks, CloudError, emptyPending, emptySpace, emptyStats,
   fromSnapshot, guestSpace, importGuest, offset, read, rolloverGuest, saveGuest, toSession, write,
   type Memory, type Passport, type Preferences, type Snapshot, type Workspace,
 } from '../utils/studyCloud';
@@ -12,9 +12,34 @@ const hasChanges = (space: Workspace) => Object.values(space.pending).some(value
 
 function restore(passport: Passport | null) {
   if (!passport) return guestSpace();
-  const space = read(cacheKey(passport.user.id), emptySpace());
-  if (space.stats.date !== getTodayDateKey()) space.stats = emptyStats();
-  return space;
+  const base = emptySpace();
+  const raw = read<Partial<Workspace>>(cacheKey(passport.user.id), base);
+  const basePending = emptyPending();
+  const rawPending = raw.pending;
+  const stats = raw.stats && Array.isArray(raw.stats.entries) && raw.stats.date === getTodayDateKey()
+    ? raw.stats
+    : emptyStats();
+  return {
+    tasks: Array.isArray(raw.tasks) ? raw.tasks : base.tasks,
+    stats,
+    pending: {
+      tasks: Array.isArray(rawPending?.tasks) ? rawPending.tasks : basePending.tasks,
+      changes: rawPending?.changes && typeof rawPending.changes === 'object' ? rawPending.changes : basePending.changes,
+      sessions: Array.isArray(rawPending?.sessions) ? rawPending.sessions : basePending.sessions,
+      deleted_ids: Array.isArray(rawPending?.deleted_ids) ? rawPending.deleted_ids : basePending.deleted_ids,
+      preferences: rawPending?.preferences && typeof rawPending.preferences === 'object'
+        ? rawPending.preferences
+        : basePending.preferences,
+    },
+    totals: raw.totals && typeof raw.totals === 'object'
+      ? {
+          total_minutes: typeof raw.totals.total_minutes === 'number' ? raw.totals.total_minutes : 0,
+          streak: typeof raw.totals.streak === 'number' ? raw.totals.streak : 0,
+        }
+      : base.totals,
+    preferences: raw.preferences && typeof raw.preferences === 'object' ? raw.preferences : base.preferences,
+    feedback: Array.isArray(raw.feedback) ? raw.feedback : base.feedback,
+  };
 }
 
 export function useStudyCloud(scholar: boolean) {
@@ -249,7 +274,10 @@ export function useStudyCloud(scholar: boolean) {
       if (owner.current !== auth) return;
       setTasks(list => list.map(t => t.id === task.id ? { ...t, substeps: result.substeps } : t));
       return result.substeps;
-    } catch { return; }
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) fail(auth, error);
+      return;
+    }
   };
 
   const chat = async (prompt: string) => {

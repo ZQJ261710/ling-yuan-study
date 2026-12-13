@@ -46,6 +46,7 @@ export default function StudySection({
     if (!zoomOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    window.__lingyuanLenis?.stop();
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setZoomOpen(false);
@@ -54,6 +55,7 @@ export default function StudySection({
 
     return () => {
       document.body.style.overflow = prevOverflow;
+      window.__lingyuanLenis?.start();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [zoomOpen]);
@@ -405,7 +407,7 @@ export default function StudySection({
             </div>
 
             {showPromptText && (
-              <pre className="mt-5 max-h-[300px] overflow-auto border border-hairline bg-surface/60 p-4 font-mono text-[11px] leading-6 text-ink-secondary whitespace-pre-wrap">
+              <pre className="mt-5 max-h-[300px] overflow-auto border border-hairline bg-paper-inset p-4 font-mono text-[11px] leading-6 text-ink-secondary whitespace-pre-wrap">
                 {FULL_SYSTEM_PROMPT}
               </pre>
             )}

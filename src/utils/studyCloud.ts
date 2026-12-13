@@ -18,7 +18,8 @@ export class CloudError extends Error {
 export async function api<T>(path: string, token = '', data?: unknown, method = data ? 'POST' : 'GET'): Promise<T> {
   if (!apiBase) throw new Error('暂未配置云端');
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), path.startsWith('/ai/') ? 12000 : 10000);
+  const timeoutMs = path === '/ai/chat' ? 62000 : path.startsWith('/ai/') ? 20000 : 10000;
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(apiBase + '/api' + path, {
       method, signal: controller.signal, credentials: 'omit', cache: 'no-store', redirect: 'error',
@@ -28,9 +29,23 @@ export async function api<T>(path: string, token = '', data?: unknown, method = 
       },
       body: data ? JSON.stringify(data) : undefined,
     });
-    const result = await response.json();
-    if (!response.ok) throw new CloudError(response.status, typeof result.detail === 'string' ? result.detail : '暂时无法连接');
-    return result;
+    const text = await response.text();
+    let result: unknown = {};
+    if (text) {
+      try {
+        result = JSON.parse(text);
+      } catch {
+        if (response.ok) throw new CloudError(response.status, '云端返回格式异常');
+      }
+    }
+    if (!response.ok) {
+      const detail =
+        typeof (result as { detail?: unknown })?.detail === 'string'
+          ? (result as { detail: string }).detail
+          : '暂时无法连接';
+      throw new CloudError(response.status, detail);
+    }
+    return result as T;
   } finally { window.clearTimeout(timeout); }
 }
 

@@ -269,7 +269,7 @@ export function GearHairline({ className = 'h-3.5 w-3.5' }: { className?: string
  */
 export function CropCornerMarks() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute -inset-2.5 z-10 text-ink/35">
+    <div aria-hidden="true" className="pointer-events-none absolute -inset-2.5 z-10 text-ink opacity-35">
       {/* 左上 */}
       <svg viewBox="0 0 12 12" className="absolute left-0 top-0 h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="0.9">
         <path d="M0 4.5H4.5V0" />

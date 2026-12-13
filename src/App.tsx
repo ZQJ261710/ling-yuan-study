@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStudyCloud } from './hooks/useStudyCloud';
-import { recordId } from './utils/studyCloud';
+import { recordId, type Preferences } from './utils/studyCloud';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   COMPANION_SECTIONS,
@@ -168,6 +168,10 @@ export default function App() {
   const secondsRef = useRef(secondsLeft);
   secondsRef.current = secondsLeft;
   const previousAccount = useRef(account);
+  const appliedPrefsRef = useRef<{ uid: number | null; prefs: Preferences }>({ uid: null, prefs: {} });
+  const timerMetaRef = useRef({ timerRunning, phase, scheme, audioLinked });
+  timerMetaRef.current = { timerRunning, phase, scheme, audioLinked };
+
   const whisper = cloud.line && (cloud.line.kind === 'greeting'
     ? phase === 'focus' && focusWhisper === POMODORO_WHISPERS.idle
     : phase !== 'focus') ? cloud.line.text : focusWhisper;
@@ -176,9 +180,11 @@ export default function App() {
     if (previousAccount.current === account) return;
     const leavingAccount = !!previousAccount.current;
     previousAccount.current = account;
+    appliedPrefsRef.current = { uid: account?.user.id ?? null, prefs: {} };
     setActiveTaskId(null);
-    if (!timerRunning || leavingAccount) setFocusWhisper(POMODORO_WHISPERS.idle);
+    if (!timerMetaRef.current.timerRunning || leavingAccount) setFocusWhisper(POMODORO_WHISPERS.idle);
     if (leavingAccount) {
+      const initTime = getInitialTimeOfDay();
       setTimerRunning(false);
       setScheme('25-5');
       setPhase('focus');
@@ -188,26 +194,65 @@ export default function App() {
       setLinkedSoundType('rain');
       setAmbientSoundState('mute');
       setAmbientSound('mute');
-      setTimeOfDay(getInitialTimeOfDay());
+      setTimeOfDay(initTime);
+      setDialogue(
+        initTime === 'night'
+          ? INITIAL_DIALOGUES.companionNight
+          : initTime === 'dusk'
+            ? INITIAL_DIALOGUES.companionDusk
+            : INITIAL_DIALOGUES.companionDay
+      );
     }
-  }, [account, timerRunning]);
+  }, [account]);
 
   useEffect(() => {
     if (!account || mode !== 'scholar') return;
-    if (preferences.theme) setTimeOfDay(preferences.theme);
-    if (preferences.audio_linked !== undefined) setAudioLinked(preferences.audio_linked);
-    if (preferences.linked_sound) setLinkedSoundType(preferences.linked_sound);
-    if (!timerRunning && preferences.sound) {
-      setAmbientSoundState(preferences.sound);
-      setAmbientSound(preferences.sound);
+    if (appliedPrefsRef.current.uid !== account.user.id) {
+      appliedPrefsRef.current = { uid: account.user.id, prefs: {} };
     }
-    if (!timerRunning && phase === 'focus' && preferences.scheme && preferences.scheme !== scheme &&
-        secondsRef.current === getPhaseSeconds(scheme, 'focus')) {
+    const prev = appliedPrefsRef.current.prefs;
+    const tm = timerMetaRef.current;
+
+    if (preferences.theme && preferences.theme !== prev.theme) {
+      setTimeOfDay(preferences.theme);
+      setDialogue(
+        preferences.theme === 'night'
+          ? INITIAL_DIALOGUES.companionNight
+          : preferences.theme === 'dusk'
+            ? INITIAL_DIALOGUES.companionDusk
+            : INITIAL_DIALOGUES.companionDay
+      );
+    }
+    if (preferences.audio_linked !== undefined && preferences.audio_linked !== prev.audio_linked) {
+      setAudioLinked(preferences.audio_linked);
+    }
+    if (preferences.linked_sound && preferences.linked_sound !== prev.linked_sound) {
+      setLinkedSoundType(preferences.linked_sound);
+    }
+    if (preferences.sound && preferences.sound !== prev.sound) {
+      const effectiveLinked = preferences.audio_linked ?? tm.audioLinked;
+      if (!tm.timerRunning && (preferences.sound === 'mute' || !effectiveLinked)) {
+        setAmbientSoundState(preferences.sound);
+        setAmbientSound(preferences.sound);
+      }
+    }
+    if (
+      preferences.scheme &&
+      preferences.scheme !== prev.scheme &&
+      !tm.timerRunning &&
+      tm.phase === 'focus' &&
+      preferences.scheme !== tm.scheme &&
+      secondsRef.current === getPhaseSeconds(tm.scheme, 'focus')
+    ) {
       setScheme(preferences.scheme);
       setSecondsLeft(getPhaseSeconds(preferences.scheme, 'focus'));
     }
-  }, [account, mode, preferences.theme, preferences.scheme, preferences.sound, preferences.audio_linked,
-      preferences.linked_sound, phase, timerRunning, scheme]);
+
+    appliedPrefsRef.current = {
+      uid: account.user.id,
+      prefs: { ...prev, ...preferences },
+    };
+  }, [account, mode, preferences]);
 
   const notifySupported = typeof window !== 'undefined' && 'Notification' in window;
 
@@ -382,18 +427,37 @@ export default function App() {
     };
   }, [mode, timeOfDay]);
 
-  // 跨视图跳转后等待目标视图挂载再平滑滚动
+  // 跨视图跳转后等待目标视图（含 React.lazy chunk）挂载再平滑滚动
   useEffect(() => {
     const target = pendingScrollTargetRef.current;
     if (!target) return;
     pendingScrollTargetRef.current = null;
-    const timer = window.setTimeout(() => {
+    let pollId = 0;
+    let cancelled = false;
+    const startAt = Date.now();
+
+    const tryScroll = () => {
+      if (cancelled) return;
+      if (target === 'top' || target === 'focus-stage') {
+        smoothScrollToElement(0);
+        return;
+      }
       const el = document.getElementById(`section-${target}`);
       if (el) {
         smoothScrollToElement(el);
+        return;
       }
-    }, 300);
-    return () => window.clearTimeout(timer);
+      if (Date.now() - startAt < 2400) {
+        pollId = window.setTimeout(tryScroll, 60);
+      }
+    };
+
+    const initialId = window.setTimeout(tryScroll, 260);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(initialId);
+      if (pollId) window.clearTimeout(pollId);
+    };
   }, [mode]);
 
   // 快捷键 F 进出沉浸伴学（仅在小小优等生视图且未聚焦输入框时）
@@ -823,10 +887,11 @@ export default function App() {
   const handleCreateAndBindTask = useCallback((text: string) => {
     const cleaned = text.trim();
     if (!cleaned) return;
+    let boundId = '';
     setTasks((prev) => {
       const existing = prev.find((t) => t.text === cleaned);
       if (existing) {
-        setActiveTaskId(existing.id);
+        boundId = existing.id;
         return [
           { ...existing, done: false, priority: 'focus' },
           ...prev.filter((t) => t.id !== existing.id),
@@ -839,13 +904,16 @@ export default function App() {
         priority: 'focus',
         pomodoros: 0,
       };
-      setActiveTaskId(created.id);
+      boundId = created.id;
       return [created, ...prev];
     });
+    if (boundId) {
+      setActiveTaskId(boundId);
+    }
     if (!timerRunning) {
       setFocusWhisper(POMODORO_WHISPERS.taskSelected(cleaned));
     }
-  }, [timerRunning]);
+  }, [timerRunning, setTasks]);
 
   const handleAddTask = useCallback((text: string) => {
     const created: DeskTask = {
@@ -856,11 +924,11 @@ export default function App() {
       pomodoros: 0,
     };
     setTasks((prev) => [created, ...prev]);
-  }, []);
+  }, [setTasks]);
 
   const handleToggleTask = useCallback((id: string) => {
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
-  }, []);
+  }, [setTasks]);
 
   const handleBindExistingTask = useCallback(
     (id: string) => {
@@ -871,13 +939,13 @@ export default function App() {
       }
       setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, priority: 'focus' } : t)));
     },
-    [tasks, timerRunning]
+    [tasks, timerRunning, setTasks]
   );
 
   const handleRemoveTask = useCallback((id: string) => {
     setTasks((prev) => prev.filter((t) => t.id !== id));
     setActiveTaskId((curr) => (curr === id ? null : curr));
-  }, []);
+  }, [setTasks]);
 
   // 日常陪伴 4 项互动
   const triggerPropResponse = useCallback((key: DeskItemKey) => {

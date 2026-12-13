@@ -357,7 +357,7 @@ export default function FocusStageHero({
                     transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
                     role="listbox"
                     aria-label="从工作台清单选择本轮目标"
-                    className="absolute left-0 right-0 top-full z-40 mt-1.5 border border-ink/40 bg-paper-card"
+                    className="absolute left-0 right-0 top-full z-40 mt-1.5 border border-hairline-strong bg-paper-card"
                   >
                     {uncompletedTasks.length === 0 ? (
                       <div className="px-3.5 py-3 text-[13px] text-ink-muted">
@@ -400,7 +400,7 @@ export default function FocusStageHero({
                         setTaskDraft('');
                         window.requestAnimationFrame(() => goalInputRef.current?.focus());
                       }}
-                      className="flex w-full items-center justify-between border-t border-hairline-strong bg-paper-inset/70 px-3.5 py-2 text-left font-mincho text-[13px] text-ink-secondary transition-colors hover:bg-paper-inset hover:text-ink"
+                      className="flex w-full items-center justify-between border-t border-hairline-strong bg-paper-inset px-3.5 py-2 text-left font-mincho text-[13px] text-ink-secondary transition-colors hover:bg-surface hover:text-ink"
                     >
                       <span>+ 输入新的本轮目标</span>
                       <span className="font-mono text-[11.5px] text-ink-muted">ENTER</span>
@@ -895,7 +895,7 @@ export default function FocusStageHero({
       {/* Row 3：清晰可读的静态 36px 底部状态栏（运行态柔和退潮，悬停清晰） */}
       <div
         data-hero-block="bottom-bar"
-        className={`relative z-20 flex h-[36px] w-full min-w-0 items-center overflow-hidden border-t border-hairline bg-paper-card/95 px-4 transition-opacity duration-500 sm:px-8 md:px-10 lg:px-14 ${
+        className={`relative z-20 flex h-[36px] w-full min-w-0 items-center overflow-hidden border-t border-hairline bg-paper-card px-4 transition-opacity duration-500 sm:px-8 md:px-10 lg:px-14 ${
           running ? 'opacity-[0.22] hover:opacity-100' : 'opacity-100'
         }`}
       >

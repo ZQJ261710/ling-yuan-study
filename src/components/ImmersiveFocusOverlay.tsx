@@ -200,7 +200,7 @@ export default function ImmersiveFocusOverlay({
           </div>
 
           {/* 底部极低透明度悬停控制条 */}
-          <div className="relative z-30 border-t border-hairline bg-canvas/85 px-6 py-3.5 opacity-30 transition-opacity duration-300 focus-within:opacity-100 hover:opacity-100 sm:px-10">
+          <div className="relative z-30 border-t border-hairline bg-canvas px-6 py-3.5 opacity-30 transition-opacity duration-300 focus-within:opacity-100 hover:opacity-100 sm:px-10">
             <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-4 text-[11px] tracking-[0.16em]">
               <div className="flex items-center gap-5">
                 <button

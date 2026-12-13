@@ -199,11 +199,12 @@ export default function GallerySection() {
     };
   }, [items]);
 
-  // Lightbox 键盘导航
+  // Lightbox 键盘导航与滚动锁定
   useEffect(() => {
     if (!lightboxOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    window.__lingyuanLenis?.stop();
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLightboxOpen(false);
@@ -214,6 +215,7 @@ export default function GallerySection() {
 
     return () => {
       document.body.style.overflow = prevOverflow;
+      window.__lingyuanLenis?.start();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [lightboxOpen, stepWork]);
@@ -376,7 +378,7 @@ export default function GallerySection() {
 
             {/* 桌面端 1px 横向推轨进度标尺 */}
             <div className="hidden flex-1 items-center gap-3 lg:flex">
-              <div className="relative h-px flex-1 bg-white/18">
+              <div className="relative h-px flex-1 bg-white/20">
                 <div
                   ref={progressBarRef}
                   className="h-full origin-left bg-[#8CB2F5] transition-transform duration-150"
