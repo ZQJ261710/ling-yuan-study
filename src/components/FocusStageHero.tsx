@@ -222,18 +222,18 @@ export default function FocusStageHero({
               pureMode ? 'pointer-events-none opacity-0' : 'opacity-100'
             }`}
           >
-            {/* STEP 01 · 顶部凹陷纸槽输入/选择区（44px 高 + 底部 2px 深钴蓝聚焦滑线） */}
+            {/* STEP 01 · 顶部凹陷纸槽输入/选择区（运行态 StandBy 柔和退潮，悬停/聚焦即刻唤醒） */}
             <motion.div
               ref={pickerRef}
               data-hero-block="focus-goal"
               initial={reducedMotion ? false : { opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.6, delay: 0.04, ease: EASE_OUT_EXPO }}
-              className={`relative z-30 transition-opacity duration-300 ${
-                running && !pickerOpen
-                  ? 'opacity-[0.65] hover:opacity-100 focus-within:opacity-100'
-                  : 'opacity-100'
-              }`}
+              animate={{
+                opacity: running && !pickerOpen ? 0.34 : 1,
+                y: running && !pickerOpen && !reducedMotion ? -8 : 0,
+                scale: running && !pickerOpen && !reducedMotion ? 0.985 : 1,
+              }}
+              transition={{ type: 'spring', stiffness: 210, damping: 28 }}
+              className="relative z-30 origin-left hover:!opacity-100 focus-within:!opacity-100"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-mono text-[12px] font-medium uppercase tracking-[0.14em] text-ink-secondary">
@@ -401,13 +401,18 @@ export default function FocusStageHero({
               </AnimatePresence>
             </motion.div>
 
-            {/* STEP 02 · 雕塑感巨型倒计时 + 无歧义状态 + 滑动指示分段档位 + 博朗刻度轨 */}
+            {/* STEP 02 · 雕塑感巨型倒计时（运行态 StandBy 级弹簧液态放大并轻盈聚焦） */}
             <motion.div
               data-hero-block="focus-timer"
+              data-standby-active={running ? 'true' : 'false'}
               initial={reducedMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.68, delay: 0.12, ease: EASE_OUT_EXPO }}
-              className="py-1"
+              animate={{
+                opacity: 1,
+                y: running && !reducedMotion ? -4 : 0,
+                scale: running && !reducedMotion ? 1.055 : 1,
+              }}
+              transition={{ type: 'spring', stiffness: 200, damping: 27 }}
+              className="origin-left py-1 will-change-transform"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -553,17 +558,19 @@ export default function FocusStageHero({
                   type="button"
                   onClick={onEnterImmersive}
                   title="进入沉浸伴学全屏视图（快捷键 F）"
-                  className="btn-secondary-press inline-flex h-[48px] items-center justify-center whitespace-nowrap border border-hairline-strong bg-paper-card px-5 font-mincho text-[13.5px] font-medium tracking-[0.12em] text-ink hover:border-ink hover:bg-paper-inset"
+                  className={`btn-secondary-press inline-flex h-[48px] items-center justify-center whitespace-nowrap border border-hairline-strong bg-paper-card px-5 font-mincho text-[13.5px] font-medium tracking-[0.12em] text-ink transition-opacity duration-300 hover:border-ink hover:bg-paper-inset hover:opacity-100 ${
+                    running ? 'opacity-45' : 'opacity-100'
+                  }`}
                 >
                   沉浸全屏 ↗
                 </button>
               </div>
 
-              {/* 低权重控制 + 渐进式披露「设置」浮层（左→右 1px 墨线下划线） */}
+              {/* 低权重控制 + 渐进式披露「设置」浮层（运行态柔和退潮，打开浮层或悬停 100% 清晰） */}
               <div
                 className={`relative z-30 flex items-center gap-4 text-[13px] transition-opacity duration-300 ${
                   running && !settingsOpen
-                    ? 'opacity-[0.65] hover:opacity-100 focus-within:opacity-100'
+                    ? 'opacity-40 hover:opacity-100 focus-within:opacity-100'
                     : 'opacity-100'
                 }`}
               >
@@ -772,17 +779,20 @@ export default function FocusStageHero({
                     />
                   )}
 
-                  {/* 0.85s 掀纸揭幕遮罩 */}
+                  {/* 0.85s 掀纸揭幕遮罩 + StandBy 运行态安静写字画幅微幅推近 */}
                   <motion.div
                     initial={
                       reducedMotion
                         ? false
                         : { clipPath: 'inset(0% 0% 100% 0%)', scale: 1.04 }
                     }
-                    animate={{ clipPath: 'inset(0% 0% 0% 0%)', scale: 1 }}
+                    animate={{
+                      clipPath: 'inset(0% 0% 0% 0%)',
+                      scale: running && !reducedMotion ? 1.045 : 1,
+                    }}
                     transition={{
-                      duration: reducedMotion ? 0 : 0.85,
-                      ease: EASE_OUT_EXPO,
+                      clipPath: { duration: reducedMotion ? 0 : 0.85, ease: EASE_OUT_EXPO },
+                      scale: { duration: reducedMotion ? 0 : 0.85, ease: EASE_OUT_EXPO },
                     }}
                     className="relative h-full w-full overflow-hidden"
                   >
@@ -804,15 +814,15 @@ export default function FocusStageHero({
                   </motion.div>
                 </div>
 
-                {/* Layer 3：错位深钴蓝实体垂直展签带（探出画框上下 12px） */}
+                {/* Layer 3：错位深钴蓝实体垂直展签带（运行态微退隐，聚焦写字画面） */}
                 <motion.div
                   ref={ribbonRef}
                   data-hero-block="ribbon"
                   role="note"
                   aria-label="专注工坊竖排展签"
                   initial={reducedMotion ? false : { opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: reducedMotion ? 0 : 0.72, delay: 0.32, ease: EASE_OUT_EXPO }}
+                  animate={{ opacity: running ? 0.52 : 1, y: 0 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.65, ease: EASE_OUT_EXPO }}
                   className="exhibition-ribbon exhibition-ribbon-elevated -my-2.5 ml-3 flex w-[24px] shrink-0 select-none flex-col items-center justify-between py-3.5 sm:-my-3 sm:ml-4 sm:w-[30px] sm:py-4"
                   style={{ willChange: 'transform' }}
                 >
@@ -871,11 +881,11 @@ export default function FocusStageHero({
         </div>
       </div>
 
-      {/* Row 3：清晰可读的静态 36px 底部状态栏 + 轻微呼吸向下引导箭头 */}
+      {/* Row 3：清晰可读的静态 36px 底部状态栏（运行态柔和退潮，悬停清晰） */}
       <div
         data-hero-block="bottom-bar"
-        className={`relative z-20 flex h-[36px] w-full min-w-0 items-center overflow-hidden border-t border-hairline bg-paper-card/95 px-4 transition-opacity duration-300 sm:px-8 md:px-10 lg:px-14 ${
-          running ? 'opacity-[0.6] hover:opacity-100' : 'opacity-100'
+        className={`relative z-20 flex h-[36px] w-full min-w-0 items-center overflow-hidden border-t border-hairline bg-paper-card/95 px-4 transition-opacity duration-500 sm:px-8 md:px-10 lg:px-14 ${
+          running ? 'opacity-[0.22] hover:opacity-100' : 'opacity-100'
         }`}
       >
         <div className="mx-auto flex w-full min-w-0 max-w-[1580px] items-center justify-between gap-3 text-[12px] tracking-[0.08em] text-ink-secondary sm:gap-4 sm:tracking-[0.14em]">
