@@ -89,7 +89,7 @@ export default function StudySection({
   return (
     <section
       id="section-study"
-      className="relative mx-auto w-full max-w-[1380px] scroll-mt-20 px-6 py-24 sm:px-10 md:py-28 lg:px-14"
+      className="relative mx-auto w-full max-w-[1380px] px-6 py-24 sm:px-10 md:py-28 lg:px-14"
     >
       <EditorialSectionHeader
         index="01"

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { GALLERY_WORKS, type GalleryTab } from '../data/lingyuanData';
 import { smoothScrollToElement } from '../hooks/useLenisScroll';
 import { CloseHairline, CrosshairMark } from './HairlineDecor';
+import { SectionTitle } from './EditorialSectionHeader';
 
 const ARCHIVAL_MAT_IDS = new Set(['ill-03', 'ill-04']);
 
@@ -229,17 +230,7 @@ export default function GallerySection() {
         {/* 顶栏：紧凑双语章节头 + 分类切换 + 当前焦点画幅信息 */}
         <div className="mx-auto w-full max-w-[1520px] px-5 sm:px-10 lg:px-14 xl:pr-32">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-4">
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
-              <span className="font-display text-3xl font-light tracking-[0.06em] text-cobalt sm:text-4xl">
-                02
-              </span>
-              <h2 className="whitespace-nowrap font-display text-2xl font-light uppercase tracking-[0.22em] text-ink sm:text-3xl">
-                GALLERY
-              </h2>
-              <span className="whitespace-nowrap font-mincho text-[13.5px] tracking-[0.2em] text-ink-muted">
-                / 画册与贴纸本
-              </span>
-            </div>
+            <SectionTitle index="02" spacedEn="GALLERY" zhTitle="画册与贴纸本" />
 
             {/* 分类切换 + 原图下载 */}
             <div className="flex flex-wrap items-center gap-5">

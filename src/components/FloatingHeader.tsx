@@ -112,7 +112,8 @@ export default function FloatingHeader({
 
   return (
     <header
-      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-3 transition-all duration-500 sm:px-8 sm:py-3.5 lg:px-10 ${
+      {...(hidden ? { inert: '' } : {})}
+      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-3 transition-all duration-500 sm:px-[4.5%] sm:py-4 ${
         overHeroMedia ? 'header-over-summer' : invertOverDarkroom ? 'header-darkroom-invert' : ''
       } ${
         hidden
@@ -126,7 +127,7 @@ export default function FloatingHeader({
       {overHeroMedia ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-28 bg-gradient-to-b from-[#061024]/70 via-[#061024]/30 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-28 bg-gradient-to-b from-[#061024]/75 via-[#061024]/35 to-transparent"
         />
       ) : (
         <div
@@ -143,92 +144,37 @@ export default function FloatingHeader({
           <button
             type="button"
             onClick={onScrollTop}
-            className="shrink-0 whitespace-nowrap font-display text-[13px] font-medium uppercase tracking-[0.24em] text-ink transition-colors hover:text-cobalt sm:text-sm sm:tracking-[0.32em]"
+            className="flex shrink-0 items-center gap-2 whitespace-nowrap font-display text-[15px] font-semibold tracking-[0.12em] text-ink transition-colors hover:text-cobalt max-[350px]:gap-1 max-[350px]:text-[13px] max-[350px]:tracking-[0.05em] sm:gap-3 sm:text-lg"
           >
             LING YUAN
           </button>
 
-          <nav
-            aria-label="主视图切换"
-            className={`relative hidden items-center whitespace-nowrap sm:flex ${
-              isDarkSurface
-                ? 'border border-[#FAF8F0]/30 bg-[#081326]/65'
-                : 'border border-hairline-strong bg-paper-inset/90'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => onChangeMode('companion')}
-              aria-current={mode === 'companion' ? 'page' : undefined}
-              className={`relative z-10 whitespace-nowrap px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
-                mode === 'companion'
-                  ? isDarkSurface
-                    ? 'font-medium text-[#FAF8F0]'
-                    : 'font-medium text-canvas'
-                  : isDarkSurface
-                    ? 'text-[#FAF8F0]/75 hover:text-[#FAF8F0]'
-                    : 'text-ink-secondary hover:text-ink'
-              }`}
-            >
-              {mode === 'companion' && (
-                <motion.span
-                  layoutId="header-mode-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  className={isDarkSurface ? 'absolute inset-0 -z-10' : 'absolute inset-0 -z-10 bg-ink'}
-                  style={
-                    isDarkSurface
-                      ? {
-                          background:
-                            'linear-gradient(135deg, rgba(27, 53, 120, 0.84) 0%, rgba(18, 40, 96, 0.72) 100%)',
-                          boxShadow:
-                            'inset 0 0 0 1px rgba(164, 214, 255, 0.55), 0 0 16px rgba(72, 168, 255, 0.24)',
-                        }
-                      : undefined
-                  }
-                />
-              )}
-              日常陪伴
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeMode('scholar')}
-              aria-current={mode === 'scholar' ? 'page' : undefined}
-              className={`relative z-10 whitespace-nowrap border-l px-3.5 py-1.5 font-mincho text-[13px] tracking-[0.14em] transition-colors ${
-                isDarkSurface ? 'border-[#FAF8F0]/25' : 'border-hairline-strong'
-              } ${
-                mode === 'scholar'
-                  ? isDarkSurface
-                    ? 'font-medium text-[#FAF8F0]'
-                    : 'font-medium text-[var(--cta-primary-ink)]'
-                  : isDarkSurface
-                    ? 'text-[#FAF8F0]/75 hover:text-[#FAF8F0]'
-                    : 'text-ink-secondary hover:text-ink'
-              }`}
-            >
-              {mode === 'scholar' && (
-                <motion.span
-                  layoutId="header-mode-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 -z-10"
-                  style={
-                    isDarkSurface
-                      ? {
-                          background:
-                            'linear-gradient(135deg, rgba(27, 53, 120, 0.84) 0%, rgba(18, 40, 96, 0.72) 100%)',
-                          boxShadow:
-                            'inset 0 0 0 1px rgba(164, 214, 255, 0.55), 0 0 16px rgba(72, 168, 255, 0.24)',
-                        }
-                      : { backgroundColor: 'var(--cta-primary-bg)' }
-                  }
-                />
-              )}
-              小小优等生
-            </button>
+          <nav aria-label="主视图切换" className="hidden items-center gap-5 border-l border-hairline-strong pl-6 sm:flex">
+            {(['companion', 'scholar'] as const).map((view) => (
+              <button
+                key={view}
+                type="button"
+                onClick={() => onChangeMode(view)}
+                aria-current={mode === view ? 'page' : undefined}
+                className={`relative whitespace-nowrap py-1 font-mincho text-[14px] tracking-[0.12em] text-ink transition-opacity ${
+                  mode === view ? 'font-semibold' : 'opacity-75 hover:opacity-100'
+                }`}
+              >
+                {view === 'companion' ? '日常陪伴' : '小小优等生'}
+                {mode === view && (
+                  <motion.span
+                    layoutId="header-mode-line"
+                    transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                    className={isDarkSurface ? 'absolute inset-x-0 bottom-0 h-px bg-ink' : 'absolute inset-x-0 bottom-0 h-px bg-cobalt'}
+                  />
+                )}
+              </button>
+            ))}
           </nav>
         </div>
 
         {/* 锚点 3：放大提亮居中声波图标 + 收纳式「环境」轻量浮层 + MENU */}
-        <div className="pointer-events-auto flex shrink-0 items-center gap-3 sm:gap-5">
+        <div className="pointer-events-auto flex shrink-0 items-center gap-2 md:gap-5">
           {/* 快捷声波图标（放大提亮，与右侧「环境」文字严格垂直居中对齐） */}
           <button
             type="button"
@@ -260,7 +206,7 @@ export default function FloatingHeader({
               }`}
             >
               <span className="font-mincho">环境</span>
-              <span className="font-mono text-[12px] text-ink-muted">
+              <span className="hidden font-mincho text-[13px] text-ink-secondary md:inline">
                 · {TIME_LABELS[timeOfDay]}
               </span>
             </button>
@@ -275,7 +221,7 @@ export default function FloatingHeader({
                   transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                   role="dialog"
                   aria-label="书房光影、白噪音与全屏设置"
-                  className="absolute right-0 top-full mt-3 w-[244px] border border-ink/40 bg-paper-card p-4 text-ink shadow-xl"
+                  className="absolute -right-20 top-full mt-3 w-[244px] border border-hairline-strong bg-paper-card p-4 text-ink shadow-xl sm:right-0"
                 >
                   {/* 光影设置（保留精确点击坐标墨水扩散） */}
                   <div>
@@ -379,7 +325,7 @@ export default function FloatingHeader({
               onOpenMenu();
             }}
             aria-label="打开全屏目录索引"
-            className="group inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap font-display text-[13px] font-medium uppercase tracking-[0.24em] text-ink transition-colors hover:text-nebula sm:gap-2.5 sm:tracking-[0.32em]"
+            className="group inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap font-display text-[14px] font-semibold uppercase tracking-[0.15em] text-ink transition-colors hover:text-nebula sm:gap-2.5 sm:tracking-[0.22em]"
           >
             <span>MENU</span>
             <span className="flex flex-col items-end gap-[4px]" aria-hidden="true">

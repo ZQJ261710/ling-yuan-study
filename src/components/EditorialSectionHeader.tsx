@@ -1,4 +1,3 @@
-import { CrosshairMark } from './HairlineDecor';
 import { useRevealOnce } from './ScrollReveal';
 
 interface EditorialSectionHeaderProps {
@@ -8,9 +7,24 @@ interface EditorialSectionHeaderProps {
   subtitle?: string;
 }
 
-/**
- * 统一超大双语策展章节头（克制 1 句编目副标 + 滚动触发 1px 细线伸展）
- */
+export function SectionTitle({
+  index,
+  spacedEn,
+  zhTitle,
+}: Omit<EditorialSectionHeaderProps, 'subtitle'>) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <h2 className="flex items-center gap-3 whitespace-nowrap font-display text-[clamp(1.8rem,4vw,3.4rem)] uppercase leading-none tracking-[-0.025em] text-ink sm:gap-5">
+        <span className="font-mono text-[13px] tracking-[0.12em] text-cobalt">{index}</span>
+        {spacedEn.replace(/\s+/g, '')}
+      </h2>
+      <span className="flex items-center gap-4 whitespace-nowrap font-mincho text-sm tracking-[0.16em] text-ink-secondary before:h-px before:w-7 before:bg-hairline-strong sm:text-base">
+        {zhTitle}
+      </span>
+    </div>
+  );
+}
+
 export default function EditorialSectionHeader({
   index,
   spacedEn,
@@ -31,24 +45,10 @@ export default function EditorialSectionHeader({
         transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 sm:gap-x-5">
-          <span className="shrink-0 font-display text-3xl font-light tracking-[0.1em] text-cobalt sm:text-5xl md:text-6xl">
-            {index}
-          </span>
-          <h2 className="whitespace-nowrap font-display text-2xl font-light uppercase tracking-[0.18em] text-ink sm:text-4xl sm:tracking-[0.28em] md:text-[2.8rem] md:tracking-[0.34em]">
-            {spacedEn.replace(/\s+/g, '')}
-          </h2>
-          <span className="whitespace-nowrap font-mincho text-sm tracking-[0.24em] text-ink-muted sm:text-base sm:tracking-[0.28em]">
-            / {zhTitle}
-          </span>
-        </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <SectionTitle index={index} spacedEn={spacedEn} zhTitle={zhTitle} />
         {subtitle && (
-          <div className="flex items-center gap-2 text-xs tracking-[0.14em] text-ink-muted">
-            <CrosshairMark className="h-2.5 w-2.5 shrink-0 text-ink-faint" />
-            <span className="font-mincho">{subtitle}</span>
-          </div>
+          <p className="font-mincho text-[13px] tracking-[0.08em] text-ink-muted">{subtitle}</p>
         )}
       </div>
 

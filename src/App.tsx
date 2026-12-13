@@ -426,12 +426,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mode, menuOpen, prologueOpen]);
 
-  // 若用户在全屏序幕期间通过浏览器方式进入全屏，则自动记为已读
+  // 仅在开屏已卸载后记录本次会话，扩幕中途刷新仍可重新选择。
   useEffect(() => {
-    if (isFullscreen && prologueOpen) {
-      markFullscreenPrologueSeen();
-    }
-  }, [isFullscreen, prologueOpen]);
+    if (!prologueOpen) markFullscreenPrologueSeen();
+  }, [prologueOpen]);
 
   // 同步昼夜极性 data-theme
   useEffect(() => {
@@ -620,8 +618,6 @@ export default function App() {
       if (withFullscreen) {
         enterFullscreen();
       }
-      markFullscreenPrologueSeen();
-
       const prefersReduced =
         typeof window !== 'undefined' &&
         (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
@@ -638,7 +634,7 @@ export default function App() {
       // 1) 顶部与底部海报排版文字 240ms 向边缘滑出淡出
       setGateStage('exiting-text');
 
-      // 2) 紧接着宽银幕由 inset(10% 5% 29% 5%) 820ms 丝滑撑满 inset(0% 0% 0% 0%)
+      // 2) 让插画与画框在 820ms 内一起展开
       const tExpand = window.setTimeout(() => {
         setGateStage('expanding');
       }, 220);
@@ -952,11 +948,7 @@ export default function App() {
           onStartExpand={handleGateStartExpand}
         />
       )}
-      <CustomInkCursor
-        timeOfDay={timeOfDay}
-        menuOpen={menuOpen}
-        forceLight={prologueOpen && timeOfDay === 'night'}
-      />
+      {!prologueOpen && <CustomInkCursor timeOfDay={timeOfDay} menuOpen={menuOpen} />}
       <PaperGrainAndLight
         timeOfDay={timeOfDay}
         suppressPaperGrain={mode === 'companion' && overHeroMedia}
@@ -969,7 +961,7 @@ export default function App() {
         overDarkSection={overDarkSection}
         overHeroMedia={mode === 'companion' && overHeroMedia}
         focusDimmed={mode === 'scholar' && timerRunning && !menuOpen}
-        hidden={!uiRevealed}
+        hidden={!uiRevealed || (mode === 'companion' && pureMode && overHeroMedia)}
         fullscreenSupported={fullscreenSupported}
         isFullscreen={isFullscreen}
         onChangeMode={handleChangeMode}
@@ -1005,19 +997,19 @@ export default function App() {
         timeOfDay={timeOfDay}
         activeSectionId={activeSectionId}
         overDarkSection={overDarkRuler}
-        overHeroMedia={mode === 'companion' && overHeroMedia}
-        hidden={pureMode || menuOpen || immersiveOpen || !uiRevealed}
+        overHeroMedia={mode === 'companion' && activeSectionId === 'top'}
+        hidden={pureMode || menuOpen || immersiveOpen || prologueOpen}
         focusDimmed={mode === 'scholar' && timerRunning}
         onNavigate={handleNavigate}
       />
 
       {/* 两套彻底分家的独立视图（按需代码分割 + 轻柔淡入淡出过渡） */}
-      <main className="relative z-20">
+      <main className="relative z-20" {...(prologueOpen ? { inert: '' } : {})}>
         <AnimatePresence mode="wait">
           {mode === 'companion' ? (
             <motion.div
               key="view-companion"
-              initial={{ opacity: 0 }}
+              initial={prologueOpen ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
@@ -1035,7 +1027,7 @@ export default function App() {
               {/* 电影帷幕纸面承接层：无缝覆盖 Sticky 首屏并在滚近 GALLERY 时连续插值变暗至 #080D1A */}
               <div
                 ref={companionContentRef}
-                className="relative z-20 bg-canvas text-ink shadow-[0_-24px_64px_rgba(6,16,36,0.28)]"
+                className="relative z-20 bg-canvas text-ink md:shadow-[0_-24px_64px_rgba(6,16,36,0.28)]"
               >
                 <Suspense fallback={<div className="min-h-[60dvh] bg-canvas" />}>
                   <StudySection

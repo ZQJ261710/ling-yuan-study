@@ -1,5 +1,11 @@
 export type StudyMode = 'companion' | 'scholar';
 export type TimeOfDay = 'day' | 'dusk' | 'night';
+
+export const HERO_SCENES = {
+  day: { code: 'SUMMER RAILWAY', desc: '「再等一班车就回去，好不好？」' },
+  dusk: { code: 'SUNSET COAST', desc: '「看，海那边的云也变成橘子色了。」' },
+  night: { code: 'STARRY RAILWAY', desc: '「嘘，兔子已经睡着啦。」' },
+} satisfies Record<TimeOfDay, { code: string; desc: string }>;
 export type PlateKey = 'afternoon' | 'study' | 'lamp';
 export type CompanionSectionId = 'top' | 'study' | 'gallery' | 'notes';
 export type ScholarSectionId = 'focus-stage' | 'workbench' | 'practice';
