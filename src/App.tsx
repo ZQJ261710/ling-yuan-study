@@ -15,10 +15,8 @@ import {
   type DadNote,
   type DeskItemKey,
   type DeskTask,
-  type EasterEggKey,
   type FocusDailyStats,
   type FocusLedgerEntry,
-  type PlateKey,
   type PomodoroPhase,
   type PomodoroSchemeKey,
   type SectionId,
@@ -26,6 +24,7 @@ import {
   type StudyMode,
   type TimeOfDay,
 } from './data/lingyuanData';
+import { smoothScrollToElement, useLenisScroll } from './hooks/useLenisScroll';
 import {
   disposeStudyAudio,
   playBreakCompleteChime,
@@ -125,11 +124,12 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [overDarkSection, setOverDarkSection] = useState(false);
   const [overDarkRuler, setOverDarkRuler] = useState(false);
+  const [overHeroMedia, setOverHeroMedia] = useState(true);
   const [activeSectionId, setActiveSectionId] = useState<SectionId>('top');
   const [immersiveOpen, setImmersiveOpen] = useState(false);
+  const companionContentRef = useRef<HTMLDivElement>(null);
 
   // 日常陪伴状态
-  const companionPlate: PlateKey = timeOfDay === 'night' ? 'lamp' : 'afternoon';
   const [dialogue, setDialogue] = useState<StudyDialogue>(() => {
     const initTime = getInitialTimeOfDay();
     return initTime === 'night'
@@ -138,9 +138,11 @@ export default function App() {
         ? INITIAL_DIALOGUES.companionDusk
         : INITIAL_DIALOGUES.companionDay;
   });
-  const [heroWhisper, setHeroWhisper] = useState<StudyDialogue | null>(null);
   const [secretOpen, setSecretOpen] = useState(false);
   const [secretIndex, setSecretIndex] = useState(0);
+
+  // 桌面端启用 Lenis 阻尼惯性平滑滚动（弹窗/沉浸模式自动暂停）
+  useLenisScroll(menuOpen || immersiveOpen || secretOpen);
 
   // 爸爸的纸条（日常陪伴 01 STUDY ↔ 04 NOTES）
   const [dadNotes, setDadNotes] = useState<DadNote[]>(() => {
@@ -218,30 +220,95 @@ export default function App() {
     ahoge: 0,
   });
 
-  // 实时监测固定顶栏、右侧空间坐标标尺与深蓝暗房及当前章节的滚动位置
+  // 实时监测首屏满图反白、连续滚动暗房变色（0→1 插值沉入 #080D1A）及当前章节坐标
   useEffect(() => {
     const sections = mode === 'companion' ? COMPANION_SECTIONS : SCHOLAR_SECTIONS;
+    let rafId = 0;
+
+    const lerpRgb = (a: [number, number, number], b: [number, number, number], t: number) =>
+      `rgb(${Math.round(a[0] + (b[0] - a[0]) * t)}, ${Math.round(a[1] + (b[1] - a[1]) * t)}, ${Math.round(a[2] + (b[2] - a[2]) * t)})`;
+
+    const clearContinuousVars = () => {
+      const el = companionContentRef.current;
+      if (!el) return;
+      [
+        '--bg-canvas',
+        '--bg-paper-card',
+        '--bg-paper-inset',
+        '--bg-elevated',
+        '--ink-primary',
+        '--ink-secondary',
+        '--ink-muted',
+        '--ink-faint',
+        '--line-hairline',
+        '--line-strong',
+        '--accent-blue',
+      ].forEach((prop) => el.style.removeProperty(prop));
+      el.removeAttribute('data-dark-mix');
+    };
 
     const syncScrollSpy = () => {
-      // 1) 顶栏与坐标标尺是否覆盖深蓝美术馆暗房
+      rafId = 0;
+      const vh = window.innerHeight || 900;
+
+      // 1) 首屏满屏盛夏铁道透明反白态检测 + 滚动连续暗房插值（消除色块硬切）
       if (mode === 'companion') {
-        const gallery = document.getElementById('section-gallery');
-        if (gallery) {
-          const rect = gallery.getBoundingClientRect();
-          setOverDarkSection(rect.top <= 42 && rect.bottom >= 22);
-          const midY = window.innerHeight * 0.5;
-          setOverDarkRuler(rect.top <= midY && rect.bottom >= midY);
+        const studyEl = document.getElementById('section-study');
+        if (studyEl) {
+          const studyTop = studyEl.getBoundingClientRect().top;
+          setOverHeroMedia(studyTop > 56);
         } else {
+          setOverHeroMedia(true);
+        }
+
+        const gallery = document.getElementById('section-gallery');
+        const shell = companionContentRef.current;
+        if (gallery && shell && timeOfDay !== 'night') {
+          const rect = gallery.getBoundingClientRect();
+          // 滚近 GALLERY 过渡区（top 从 88vh → 10vh）平滑 0→1，滚离（bottom 从 92vh → 14vh）平滑 1→0
+          const enterT = Math.max(0, Math.min(1, (vh * 0.88 - rect.top) / (vh * 0.78)));
+          const exitT = Math.max(0, Math.min(1, (rect.bottom - vh * 0.14) / (vh * 0.78)));
+          const rawMix = Math.min(enterT, exitT);
+          const mix = rawMix * rawMix * (3 - 2 * rawMix);
+
+          shell.setAttribute('data-dark-mix', mix.toFixed(3));
+          shell.style.setProperty('--bg-canvas', lerpRgb([245, 242, 233], [8, 13, 26], mix));
+          shell.style.setProperty('--bg-paper-card', lerpRgb([251, 249, 243], [14, 22, 41], mix));
+          shell.style.setProperty('--bg-paper-inset', lerpRgb([236, 231, 219], [19, 29, 52], mix));
+          shell.style.setProperty('--bg-elevated', lerpRgb([236, 231, 219], [20, 31, 56], mix));
+          shell.style.setProperty('--ink-primary', lerpRgb([18, 24, 38], [246, 243, 235], mix));
+          shell.style.setProperty('--ink-secondary', lerpRgb([43, 52, 72], [212, 220, 235], mix));
+          shell.style.setProperty('--ink-muted', lerpRgb([74, 85, 104], [161, 175, 199], mix));
+          shell.style.setProperty('--ink-faint', lerpRgb([90, 101, 122], [139, 155, 183], mix));
+          shell.style.setProperty('--accent-blue', lerpRgb([27, 53, 120], [140, 178, 245], mix));
+          shell.style.setProperty(
+            '--line-hairline',
+            mix > 0.5
+              ? `rgba(246, 243, 235, ${(0.14 + (mix - 0.5) * 0.08).toFixed(3)})`
+              : `rgba(20, 26, 41, ${(0.12 + (0.5 - mix) * 0.04).toFixed(3)})`
+          );
+          shell.style.setProperty(
+            '--line-strong',
+            mix > 0.5 ? 'rgba(246, 243, 235, 0.38)' : 'rgba(20, 26, 41, 0.34)'
+          );
+
+          const isDark = mix >= 0.45;
+          setOverDarkSection(isDark);
+          setOverDarkRuler(isDark);
+        } else {
+          clearContinuousVars();
           setOverDarkSection(false);
           setOverDarkRuler(false);
         }
       } else {
+        clearContinuousVars();
+        setOverHeroMedia(false);
         setOverDarkSection(false);
         setOverDarkRuler(false);
       }
 
       // 2) 当前所处章节索引（按视口 38% 基准线确定）
-      const probeY = window.innerHeight * 0.38;
+      const probeY = vh * 0.38;
       let matched: SectionId = sections[0].id;
       for (const sec of sections) {
         const el = document.getElementById(`section-${sec.id}`);
@@ -254,15 +321,21 @@ export default function App() {
       setActiveSectionId(matched);
     };
 
-    const timer = window.setTimeout(syncScrollSpy, 80);
-    window.addEventListener('scroll', syncScrollSpy, { passive: true });
-    window.addEventListener('resize', syncScrollSpy, { passive: true });
+    const schedule = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncScrollSpy);
+    };
+
+    const timer = window.setTimeout(schedule, 60);
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener('scroll', syncScrollSpy);
-      window.removeEventListener('resize', syncScrollSpy);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      clearContinuousVars();
     };
-  }, [mode]);
+  }, [mode, timeOfDay]);
 
   // 跨视图跳转后等待目标视图挂载再平滑滚动
   useEffect(() => {
@@ -272,9 +345,9 @@ export default function App() {
     const timer = window.setTimeout(() => {
       const el = document.getElementById(`section-${target}`);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        smoothScrollToElement(el);
       }
-    }, 290);
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [mode]);
 
@@ -485,18 +558,19 @@ export default function App() {
   const handleChangeMode = useCallback(
     (nextMode: StudyMode) => {
       if (nextMode === mode) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        smoothScrollToElement(0);
         return;
       }
       setImmersiveOpen(false);
       setPureMode(false);
       setMode(nextMode);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      window.__lingyuanLenis?.scrollTo(0, { immediate: true });
     },
     [mode]
   );
 
-  // 动态 MENU 导航（支持当前视图平滑滚动 + 跨视图自动切换再定位，零死链）
+  // 动态 MENU 导航（支持当前视图 Lenis 平滑滚动 + 跨视图自动切换再定位，零死链）
   const handleNavigate = useCallback(
     (id: SectionId, targetView?: StudyMode) => {
       const resolvedView: StudyMode =
@@ -513,9 +587,14 @@ export default function App() {
         return;
       }
 
+      if (id === 'top' || id === 'focus-stage') {
+        smoothScrollToElement(0);
+        return;
+      }
+
       const el = document.getElementById(`section-${id}`);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        smoothScrollToElement(el);
       }
     },
     [mode]
@@ -728,28 +807,15 @@ export default function App() {
     setActiveTaskId((curr) => (curr === id ? null : curr));
   }, []);
 
-  // 日常陪伴 4 项互动与锚点
-  const triggerPropResponse = useCallback((key: DeskItemKey, showInHero = false) => {
+  // 日常陪伴 4 项互动
+  const triggerPropResponse = useCallback((key: DeskItemKey) => {
     const group = DESK_PROP_ACTIONS.find((item) => item.key === key);
     if (!group || group.responses.length === 0) return;
     const idx = propCursorRef.current[key] % group.responses.length;
     propCursorRef.current[key] = idx + 1;
     const reply = group.responses[idx];
     setDialogue(reply);
-    if (showInHero) setHeroWhisper(reply);
   }, []);
-
-  const handleHeroHotspot = useCallback(
-    (key: EasterEggKey) => {
-      if (key === 'hairpin') {
-        setSecretOpen(true);
-        return;
-      }
-      if (key === 'ahoge') triggerPropResponse('ahoge', true);
-      else if (key === 'bunny') triggerPropResponse('bunny', true);
-    },
-    [triggerPropResponse]
-  );
 
   const handleSubmitDadNote = useCallback((content: string) => {
     const reply = craftDadNoteReply(content);
@@ -775,13 +841,17 @@ export default function App() {
     <div className="relative min-h-[100dvh] w-full bg-canvas text-ink">
       <OpeningCurtain onRevealStart={handleRevealStart} />
       <CustomInkCursor timeOfDay={timeOfDay} menuOpen={menuOpen} />
-      <PaperGrainAndLight timeOfDay={timeOfDay} />
+      <PaperGrainAndLight
+        timeOfDay={timeOfDay}
+        suppressPaperGrain={mode === 'companion' && overHeroMedia}
+      />
 
       <FloatingHeader
         mode={mode}
         timeOfDay={timeOfDay}
         ambientSound={ambientSound}
         overDarkSection={overDarkSection}
+        overHeroMedia={mode === 'companion' && overHeroMedia}
         focusDimmed={mode === 'scholar' && timerRunning && !menuOpen}
         onChangeMode={handleChangeMode}
         onChangeTime={handleChangeTime}
@@ -802,12 +872,13 @@ export default function App() {
         onChangeSound={handleChangeSound}
       />
 
-      {/* 桌面端右侧空间坐标标尺（随当前视图与暗房自动切换反色） */}
+      {/* 桌面端右侧空间坐标标尺（随盛夏铁道首屏、深蓝暗房与 StandBy 专注自动适配） */}
       <SectionCoordinateRuler
         mode={mode}
         timeOfDay={timeOfDay}
         activeSectionId={activeSectionId}
         overDarkSection={overDarkRuler}
+        overHeroMedia={mode === 'companion' && overHeroMedia}
         hidden={pureMode || menuOpen || immersiveOpen}
         focusDimmed={mode === 'scholar' && timerRunning}
         onNavigate={handleNavigate}
@@ -826,31 +897,33 @@ export default function App() {
             >
               <HeroSection
                 revealed={revealed}
-                activePlate={companionPlate}
                 timeOfDay={timeOfDay}
                 pureMode={pureMode}
-                heroWhisper={heroWhisper}
                 onChangeMode={handleChangeMode}
                 onTogglePureMode={() => setPureMode((v) => !v)}
-                onTriggerHotspot={handleHeroHotspot}
-                onDismissWhisper={() => setHeroWhisper(null)}
                 onScrollToStudy={() => handleNavigate('study', 'companion')}
               />
 
-              <StudySection
-                dialogue={dialogue}
-                lastNoteReceipt={lastNoteReceipt}
-                onFeedItem={(key) => triggerPropResponse(key, false)}
-                onSubmitDadNote={handleSubmitDadNote}
-                onOpenSecretLetter={() => setSecretOpen(true)}
-              />
+              {/* 电影帷幕纸面承接层：无缝覆盖 Sticky 首屏并在滚近 GALLERY 时连续插值变暗至 #080D1A */}
+              <div
+                ref={companionContentRef}
+                className="relative z-20 bg-canvas text-ink shadow-[0_-24px_64px_rgba(6,16,36,0.28)]"
+              >
+                <StudySection
+                  dialogue={dialogue}
+                  lastNoteReceipt={lastNoteReceipt}
+                  onFeedItem={(key) => triggerPropResponse(key)}
+                  onSubmitDadNote={handleSubmitDadNote}
+                  onOpenSecretLetter={() => setSecretOpen(true)}
+                />
 
-              <GallerySection />
+                <GallerySection />
 
-              <NotesSection
-                dadNotes={dadNotes}
-                onScrollTop={() => handleNavigate('top', 'companion')}
-              />
+                <NotesSection
+                  dadNotes={dadNotes}
+                  onScrollTop={() => handleNavigate('top', 'companion')}
+                />
+              </div>
             </motion.div>
           ) : (
             <motion.div
