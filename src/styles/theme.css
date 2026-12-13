@@ -103,6 +103,10 @@ html {
     color 680ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+html.lenis-active {
+  scroll-behavior: auto !important;
+}
+
 body {
   min-height: 100dvh;
   margin: 0;
@@ -658,12 +662,116 @@ html.is-ink-transitioning section {
   .marquee-track,
   .scroll-hairline-anim,
   .komorebi-mote,
-  .arrow-breathe-down {
-    animation: none;
+  .arrow-breathe-down,
+  .summer-char-float,
+  .summer-logo-breathe,
+  .summer-bubble-drift,
+  .summer-star-twinkle {
+    animation: none !important;
   }
   .btn-primary-cobalt::before,
   .ink-link-underline::after,
   .input-focus-rail::after {
     transition: none;
   }
+}
+
+/* ============================================================================
+ * 10. 盛夏铁道 4 层裸眼 3D 舞台专属呼吸、前景虚化水泡、星夜微光与顶栏反白态
+ * ============================================================================ */
+@keyframes summer-char-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.summer-char-float {
+  animation: summer-char-float 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes summer-logo-breathe {
+  0%,
+  100% {
+    opacity: 0.94;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.summer-logo-breathe {
+  animation: summer-logo-breathe 4.4s ease-in-out infinite;
+}
+
+@keyframes summer-bubble-drift {
+  0% {
+    transform: translate3d(0px, 0px, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(14px, -22px, 0) scale(1.04);
+  }
+  100% {
+    transform: translate3d(-10px, -40px, 0) scale(0.98);
+  }
+}
+
+.summer-bubble-drift {
+  animation-name: summer-bubble-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform;
+}
+
+@keyframes summer-star-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.15);
+  }
+}
+
+.summer-star-twinkle {
+  animation-name: summer-star-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* 顶栏位于盛夏铁道满屏插画上方时切换高对比象牙白透明态 */
+.header-over-summer {
+  --bg-canvas: #081326;
+  --bg-paper-card: #0e1a32;
+  --bg-paper-inset: rgba(8, 19, 38, 0.56);
+  --bg-elevated: rgba(250, 248, 240, 0.14);
+  --ink-primary: #faf8f0;
+  --ink-secondary: rgba(250, 248, 240, 0.88);
+  --ink-muted: rgba(250, 248, 240, 0.72);
+  --ink-faint: rgba(250, 248, 240, 0.56);
+  --line-hairline: rgba(250, 248, 240, 0.24);
+  --line-strong: rgba(250, 248, 240, 0.56);
+  --accent-blue: #8cd4ff;
+  --accent-violet: #c5b4ff;
+  --cta-primary-bg: #1b3578;
+  --cta-primary-hover: #25469a;
+  --cta-primary-ink: #faf8f0;
+  --cta-primary-border: rgba(250, 248, 240, 0.45);
+  color: #faf8f0;
+}
+
+/* 隐藏移动端原生横滑画廊的滚动条 */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

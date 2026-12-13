@@ -18,6 +18,7 @@ interface FloatingHeaderProps {
   timeOfDay: TimeOfDay;
   ambientSound: AmbientSoundKey;
   overDarkSection: boolean;
+  overHeroMedia?: boolean;
   focusDimmed?: boolean;
   onChangeMode: (mode: StudyMode) => void;
   onChangeTime: (time: TimeOfDay, origin?: InkTransitionOrigin) => void;
@@ -40,6 +41,7 @@ export default function FloatingHeader({
   timeOfDay,
   ambientSound,
   overDarkSection,
+  overHeroMedia = false,
   focusDimmed = false,
   onChangeMode,
   onChangeTime,
@@ -89,22 +91,29 @@ export default function FloatingHeader({
     }
   };
 
-  const invertOverDarkroom = timeOfDay !== 'night' && overDarkSection;
+  const invertOverDarkroom = !overHeroMedia && timeOfDay !== 'night' && overDarkSection;
   const shouldDim = focusDimmed && !envOpen;
 
   return (
     <header
-      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-3 transition-all duration-300 sm:px-8 sm:py-3.5 lg:px-10 ${
-        invertOverDarkroom ? 'header-darkroom-invert' : ''
-      } ${shouldDim ? 'opacity-[0.55] hover:opacity-100 focus-within:opacity-100' : 'opacity-100'}`}
+      className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-4 py-3 transition-all duration-400 sm:px-8 sm:py-3.5 lg:px-10 ${
+        overHeroMedia ? 'header-over-summer' : invertOverDarkroom ? 'header-darkroom-invert' : ''
+      } ${shouldDim ? 'opacity-[0.18] hover:opacity-100 focus-within:opacity-100' : 'opacity-100'}`}
     >
-      {/* 滚动后浮现的极轻同色羽化顶幕，无卡片框线，防止正文与顶栏撞字 */}
-      <div
-        aria-hidden="true"
-        className={`header-scroll-fade pointer-events-none absolute inset-x-0 top-0 -z-10 h-20 transition-opacity duration-500 ${
-          scrolled ? 'opacity-95' : 'opacity-0'
-        }`}
-      />
+      {/* 盛夏满屏首屏上方：极柔和顶部暗色渐变托底，保证象牙白字 100% 清晰 */}
+      {overHeroMedia ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-28 bg-gradient-to-b from-[#061024]/70 via-[#061024]/30 to-transparent"
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          className={`header-scroll-fade pointer-events-none absolute inset-x-0 top-0 -z-10 h-20 transition-opacity duration-500 ${
+            scrolled ? 'opacity-95' : 'opacity-0'
+          }`}
+        />
+      )}
 
       <div className="mx-auto flex max-w-[1640px] items-center justify-between gap-3">
         {/* 锚点 1 + 2：品牌字标 + 分段式高可示性双视图切换器 */}

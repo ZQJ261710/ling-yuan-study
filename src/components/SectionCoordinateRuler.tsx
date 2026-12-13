@@ -11,6 +11,7 @@ interface SectionCoordinateRulerProps {
   timeOfDay: TimeOfDay;
   activeSectionId: SectionId;
   overDarkSection: boolean;
+  overHeroMedia?: boolean;
   hidden: boolean;
   focusDimmed?: boolean;
   onNavigate: (id: SectionId, view: StudyMode) => void;
@@ -19,13 +20,14 @@ interface SectionCoordinateRulerProps {
 /**
  * 桌面端右侧清晰「空间坐标标尺」：
  * - 实时高亮当前所处章节编号与名称（>= 11.5px 高可读对比度，彻底解决字迹过淡）
- * - 支持点击直达各章节；滚入深蓝美术馆暗房或台灯夜晚模式自动反色；番茄钟运行态柔和退隐
+ * - 支持点击直达各章节；盛夏铁道满屏首屏与深蓝美术馆暗房自动反白；StandBy 专注运行态柔和退隐
  */
 export default function SectionCoordinateRuler({
   mode,
   timeOfDay,
   activeSectionId,
   overDarkSection,
+  overHeroMedia = false,
   hidden,
   focusDimmed = false,
   onNavigate,
@@ -35,15 +37,19 @@ export default function SectionCoordinateRuler({
   const sections = mode === 'companion' ? COMPANION_SECTIONS : SCHOLAR_SECTIONS;
   const maxIndex = String(sections.length - 1).padStart(2, '0');
   const current = sections.find((s) => s.id === activeSectionId) ?? sections[0];
-  const invertDark = timeOfDay !== 'night' && overDarkSection;
+  const invertDark = !overHeroMedia && timeOfDay !== 'night' && overDarkSection;
 
   return (
     <aside
       data-hero-block="ruler"
       aria-label="章节空间坐标标尺"
       className={`fixed right-3 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-end gap-3.5 transition-all duration-300 hover:opacity-100 xl:flex 2xl:right-5 ${
-        invertDark ? 'header-darkroom-invert' : ''
-      } ${focusDimmed ? 'opacity-[0.45]' : 'opacity-80'}`}
+        overHeroMedia
+          ? 'header-over-summer border border-white/15 bg-[#061024]/45 px-2.5 py-2.5 backdrop-blur-sm'
+          : invertDark
+            ? 'header-darkroom-invert'
+            : ''
+      } ${focusDimmed ? 'opacity-[0.16]' : 'opacity-90'}`}
     >
       {/* 当前章节坐标读数（>= 11.5px 高对比可读） */}
       <div className="mb-0.5 flex flex-col items-end text-right">
