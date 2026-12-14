@@ -84,6 +84,26 @@ def format_call_name(raw_name: str | None) -> str:
     return name if name else "爸爸"
 
 
+def _append_web_chat(uid: int, entries: list[tuple[str, str, str]]) -> None:
+    if not entries:
+        return
+    ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with db(True) as c:
+        for role, content, meta_tag in entries:
+            c.execute(
+                """INSERT INTO web_chat_messages(user_id, role, content, meta_tag, created_at)
+                   VALUES(?, ?, ?, ?, ?)""",
+                (uid, role, content, meta_tag, ts),
+            )
+        c.execute(
+            """DELETE FROM web_chat_messages
+               WHERE user_id=? AND id NOT IN (
+                   SELECT id FROM web_chat_messages WHERE user_id=? ORDER BY id DESC LIMIT 100
+               )""",
+            (uid, uid),
+        )
+
+
 @router.get("/memory")
 async def read_memory(uid: User):
     with db() as c:
@@ -116,27 +136,99 @@ def reserve(uid, limit):
             WHERE call_count < ?""", (uid, day, limit)).rowcount)
 
 
+def _yui_user_id(uid: int, cfg: dict) -> str:
+    owner_raw = (cfg.get("YUI_OWNER_UID") or "").strip()
+    if owner_raw.isdigit() and int(owner_raw) == uid:
+        return "owner"
+    return f"study_{uid}"
+
+
+def _chat_timeout_seconds(cfg: dict) -> float:
+    raw_timeout = cfg.get("LLM_TIMEOUT_SECONDS")
+    cfg_timeout = float(raw_timeout) if raw_timeout not in (None, "") else 8.0
+    raw_chat_timeout = cfg.get("LLM_CHAT_TIMEOUT_SECONDS")
+    if raw_chat_timeout not in (None, ""):
+        chat_timeout = float(raw_chat_timeout)
+    elif raw_timeout not in (None, "") and cfg_timeout < 5.0:
+        chat_timeout = cfg_timeout
+    else:
+        chat_timeout = max(25.0, cfg_timeout)
+    return min(60.0, max(0.05, chat_timeout))
+
+
+async def call_yui_chat(uid: int, prompt: str, context: dict, cfg: dict) -> str | None:
+    base = (cfg.get("YUI_CORE_URL") or "").strip().rstrip("/")
+    token = (cfg.get("YUI_CORE_TOKEN") or "").strip()
+    if not base or not token:
+        return None
+    duration = _chat_timeout_seconds(cfg)
+    payload = {
+        "user_id": _yui_user_id(uid, cfg),
+        "channel": "lingyuan_study",
+        "message": prompt,
+        "context": context,
+        "stream": False,
+    }
+    try:
+        async with SLOTS, asyncio.timeout(duration), httpx.AsyncClient(timeout=duration) as client:
+            response = await client.post(
+                f"{base}/v1/chat",
+                json=payload,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            response.raise_for_status()
+            data = response.json()
+        if isinstance(data, dict) and data.get("ok") is True:
+            reply = str(data.get("reply") or "").strip()
+            if 0 < len(reply) <= 2000:
+                return reply
+    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError, ValueError, TypeError, AttributeError,
+            KeyError, OSError):
+        pass
+    return None
+
+
+async def report_yui_focus_completed(uid: int, title: str, mins: int) -> None:
+    try:
+        cfg = settings()
+        base = (cfg.get("YUI_CORE_URL") or "").strip().rstrip("/")
+        token = (cfg.get("YUI_CORE_TOKEN") or "").strip()
+        if not base or not token:
+            return
+        payload = {
+            "user_id": _yui_user_id(uid, cfg),
+            "channel": "lingyuan_study",
+            "device_id": "lingyuan-web",
+            "event_type": "focus_completed",
+            "payload": {
+                "task_title": str(title or "")[:120],
+                "duration_minutes": mins,
+            },
+        }
+        async with asyncio.timeout(5.0), httpx.AsyncClient(timeout=5.0) as client:
+            await client.post(
+                f"{base}/v1/events",
+                json=payload,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError, ValueError, TypeError, OSError):
+        pass
+
+
 async def generate(uid, instruction, context, fallback, *, chat_reply=False, call_name="爸爸",
-                   user_prompt=None, history=None):
+                   user_prompt=None, history=None, reserved=False):
     try:
         cfg = settings()
         key = (cfg.get("LLM_API_KEY") or "").strip()
         base = (cfg.get("LLM_BASE_URL") or "https://api.deepseek.com/v1").rstrip("/")
-        raw_timeout = cfg.get("LLM_TIMEOUT_SECONDS")
-        cfg_timeout = float(raw_timeout) if raw_timeout not in (None, "") else 8.0
         if chat_reply:
-            raw_chat_timeout = cfg.get("LLM_CHAT_TIMEOUT_SECONDS")
-            if raw_chat_timeout not in (None, ""):
-                chat_timeout = float(raw_chat_timeout)
-            elif raw_timeout not in (None, "") and cfg_timeout < 5.0:
-                chat_timeout = cfg_timeout
-            else:
-                chat_timeout = max(25.0, cfg_timeout)
-            duration = min(60.0, max(0.05, chat_timeout))
+            duration = _chat_timeout_seconds(cfg)
         else:
+            raw_timeout = cfg.get("LLM_TIMEOUT_SECONDS")
+            cfg_timeout = float(raw_timeout) if raw_timeout not in (None, "") else 8.0
             duration = min(60.0, max(0.05, cfg_timeout))
         limit = int(cfg.get("AI_DAILY_LIMIT_PER_USER", "25"))
-        if not key or SLOTS.locked() or not reserve(uid, limit):
+        if not key or SLOTS.locked() or (not reserved and not reserve(uid, limit)):
             return fallback, "fallback"
 
         steps = isinstance(fallback, list)
@@ -208,23 +300,70 @@ async def chat(uid: User, body: Chat):
         call_name = format_call_name(profile(c, uid)["nickname"])
         todo = [r[0] for r in c.execute("""SELECT title FROM tasks WHERE user_id=? AND deleted=0
             AND status='todo' ORDER BY priority='focus' DESC,rowid DESC LIMIT 3""", (uid,))]
-        context = {"称呼": call_name, "当前待办": todo, "学习记忆": notes(memory(c, uid))}
+        context = {
+            "称呼": call_name,
+            "当前待办": todo,
+            "学习记忆": notes(memory(c, uid)),
+            "client_scene": "用户当前正在浏览网页版学习工作台（yuankong.eu），不是终端或控制台；除非上下文明确提到，否则不要猜测用户正在盯代码、终端或控制台。",
+        }
     history = list(CHAT_HISTORY.get(uid, ()))
+    fallback_text = f"（呆毛轻轻晃了晃）{call_name}，刚才云端信号卡了一下，可以先用本地拆解顶一下，或者等几秒再喊我。"
+
+    cfg = settings()
+    yui_configured = bool(
+        (cfg.get("YUI_CORE_URL") or "").strip() and (cfg.get("YUI_CORE_TOKEN") or "").strip()
+    )
+    reserved = False
+    if yui_configured:
+        limit = int(cfg.get("AI_DAILY_LIMIT_PER_USER", "25"))
+        if SLOTS.locked() or not reserve(uid, limit):
+            return {"text": fallback_text, "source": "fallback"}
+        reserved = True
+        yui_reply = await call_yui_chat(uid, body.prompt, context, cfg)
+        if yui_reply:
+            buf = CHAT_HISTORY.setdefault(uid, deque(maxlen=12))
+            buf.append({"role": "user", "content": body.prompt})
+            buf.append({"role": "assistant", "content": yui_reply})
+            _append_web_chat(uid, [("user", body.prompt, ""), ("assistant", yui_reply, "")])
+            return {"text": yui_reply, "source": "llm"}
+
     text, source = await generate(
         uid,
         "直接自然回应对方的话：闲聊就切模式 A，学习/代码/逻辑提问就切模式 B。",
         context,
-        f"（呆毛轻轻晃了晃）{call_name}，刚才云端信号卡了一下，可以先用本地拆解顶一下，或者等几秒再喊我。",
+        fallback_text,
         chat_reply=True,
         call_name=call_name,
         user_prompt=body.prompt,
         history=history,
+        reserved=reserved,
     )
     if source == "llm":
         buf = CHAT_HISTORY.setdefault(uid, deque(maxlen=12))
         buf.append({"role": "user", "content": body.prompt})
         buf.append({"role": "assistant", "content": text})
+        _append_web_chat(uid, [("user", body.prompt, ""), ("assistant", text, "")])
     return {"text": text, "source": source}
+
+
+@router.get("/ai/chat/history")
+async def chat_history(uid: User, limit: Annotated[int, Query(ge=1, le=100)] = 40):
+    with db() as c:
+        rows = c.execute(
+            """SELECT id, role, content, meta_tag, created_at
+               FROM web_chat_messages
+               WHERE user_id=?
+               ORDER BY id DESC LIMIT ?""",
+            (uid, limit),
+        ).fetchall()
+    return {"messages": [dict(r) for r in reversed(rows)]}
+
+
+@router.delete("/ai/chat/history")
+async def clear_chat_history(uid: User):
+    with db(True) as c:
+        deleted = c.execute("DELETE FROM web_chat_messages WHERE user_id=?", (uid,)).rowcount
+    return {"deleted": deleted}
 
 
 def period(hour):
@@ -296,6 +435,11 @@ async def breakdown(uid: User, body: Breakdown):
         if find_task(c, uid, body.task_id)["title"] != body.title:
             raise HTTPException(409, "任务已更新，请同步")
         update_task(c, uid, body.task_id, Changes(substeps=steps))
+    breakdown_text = (
+        f"围绕「{body.title}」按三步拆开：\n"
+        + "\n".join(f"{i + 1}. {step}" for i, step in enumerate(steps))
+    )
+    _append_web_chat(uid, [("assistant", breakdown_text, "breakdown")])
     return {"substeps": steps, "source": source}
 
 
@@ -341,4 +485,5 @@ async def feedback(uid: User, body: Feedback, background: BackgroundTasks):
             c.execute("UPDATE focus_sessions SET feedback=?,feedback_source=? WHERE user_id=? AND id=?",
                       (text, source, uid, body.session_id))
         background.add_task(remember, uid, dict(row), m["revision"])
+        background.add_task(report_yui_focus_completed, uid, title, mins)
         return {"text": text, "source": source, "cached": False}

@@ -782,6 +782,24 @@ html.is-ink-transitioning section {
   scrollbar-width: none;
 }
 
+/* 书房对谈手记窗极细滚动条（兼容白天/夜晚双主题） */
+.editorial-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.editorial-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.editorial-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.editorial-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--line-strong);
+}
+.editorial-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ink-muted);
+}
+
 /* 以脸部位置对齐同一张透明立绘，窄屏保留怀里的兔子。 */
 .summer-portrait {
   --hairline-top: clamp(62px, 6.8dvh, 76px);

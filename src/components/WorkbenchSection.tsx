@@ -1,21 +1,24 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ARCHIVE_TEMPLATES,
   POMODORO_SCHEMES,
   replyLocally,
-  buildGoalBreakdownLine,
-  type DeskReply,
   type DeskTask,
   type FocusDailyStats,
   type PomodoroSchemeKey,
 } from '../data/lingyuanData';
+import { recordId, type WebChatMessage } from '../utils/studyCloud';
 import EditorialSectionHeader from './EditorialSectionHeader';
-import { AhogeMoodMark, CheckHairline, CloseHairline, CopyHairline } from './HairlineDecor';
+import { CheckHairline, CloseHairline, CopyHairline } from './HairlineDecor';
 import ScrollReveal from './ScrollReveal';
 
 interface WorkbenchSectionProps {
+  userNickname?: string;
+  chatStorageKey: string;
   onBreakdown?: (task: DeskTask) => Promise<string[] | undefined>;
   onChat?: (prompt: string) => Promise<string | undefined>;
+  onLoadChatHistory?: (limit?: number) => Promise<WebChatMessage[] | null>;
+  onClearChatHistory?: () => Promise<boolean>;
   tasks: DeskTask[];
   activeTaskId: string | null;
   scheme: PomodoroSchemeKey;
@@ -27,15 +30,97 @@ interface WorkbenchSectionProps {
 }
 
 const SCHOLAR_TEMPLATES = ARCHIVE_TEMPLATES.filter((t) => t.id !== 'tpl-commission');
+const MAX_LOCAL_CHAT_MESSAGES = 30;
+
+function readLocalChat(storageKey: string): WebChatMessage[] {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (m): m is WebChatMessage =>
+          Boolean(m) &&
+          typeof m.id === 'string' &&
+          (m.role === 'user' || m.role === 'assistant') &&
+          typeof m.content === 'string' &&
+          m.content.trim().length > 0
+      )
+      .slice(-MAX_LOCAL_CHAT_MESSAGES);
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalChat(storageKey: string, list: WebChatMessage[]) {
+  try {
+    if (list.length === 0) {
+      localStorage.removeItem(storageKey);
+    } else {
+      localStorage.setItem(storageKey, JSON.stringify(list.slice(-MAX_LOCAL_CHAT_MESSAGES)));
+    }
+  } catch {
+    // ignore private browsing quota errors
+  }
+}
+
+function formatMessageHHMM(isoOrText: string): string {
+  if (!isoOrText) return '';
+  if (/^\d{2}:\d{2}$/.test(isoOrText)) return isoOrText;
+  const parsed = new Date(isoOrText);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function normalizeParagraphs(raw: string): string[] {
+  const normalized = raw
+    .replace(/\r\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (!normalized) return [];
+  return normalized
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+function parseBreakdownContent(content: string): { lead: string; steps: string[] } | null {
+  const lines = content
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const stepLines = lines.filter((line) => /^\d+[.、)]\s*/.test(line));
+  if (stepLines.length < 2) return null;
+  const firstStepIdx = lines.findIndex((line) => /^\d+[.、)]\s*/.test(line));
+  const lead = lines.slice(0, firstStepIdx).join(' ');
+  const steps = stepLines.map((line) => line.replace(/^\d+[.、)]\s*/, '').trim()).filter(Boolean);
+  return steps.length >= 2 ? { lead, steps } : null;
+}
+
+function metaTagLabel(metaTag?: WebChatMessage['metaTag']): string {
+  if (metaTag === 'breakdown') return '任务拆解';
+  if (metaTag === 'fallback') return '本地回退';
+  return '';
+}
 
 /**
  * 视图 B「小小优等生」· 01 WORKBENCH 任务清单与专注账本
- * 左栏：与番茄钟双向绑定的待办列表（每完成 1 轮自动 +1 枚深钴蓝墨点）+ 帮我拆步骤
+ * 左栏：与番茄钟双向绑定的待办列表（每完成 1 轮自动 +1 枚深钴蓝墨点）+ 书房对谈手记风多轮窗
  * 右栏：按自然日持久化的今日专注流水账本 + 快捷归档模板
  */
 export default function WorkbenchSection({
+  userNickname,
+  chatStorageKey,
   onBreakdown,
   onChat,
+  onLoadChatHistory,
+  onClearChatHistory,
   tasks,
   activeTaskId,
   scheme,
@@ -51,11 +136,67 @@ export default function WorkbenchSection({
 
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState<'task' | 'question' | null>(null);
-  const [breakdownReply, setBreakdownReply] = useState<DeskReply | null>(null);
+  const [messages, setMessages] = useState<WebChatMessage[]>(() => readLocalChat(chatStorageKey));
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const chatListRef = useRef<HTMLDivElement>(null);
+  const hasLocalInteractionRef = useRef(false);
+  const clearTimerRef = useRef<number | null>(null);
 
   const activeTask = tasks.find((t) => t.id === activeTaskId) ?? tasks.find((t) => !t.done) ?? null;
   const completedCount = tasks.filter((t) => t.done).length;
   const schemeCfg = POMODORO_SCHEMES[scheme];
+  const displayUserLabel = userNickname?.trim() || '你';
+
+  const scrollChatToBottom = useCallback((smooth = false) => {
+    window.requestAnimationFrame(() => {
+      const el = chatListRef.current;
+      if (!el) return;
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: smooth ? 'smooth' : 'auto',
+      });
+    });
+  }, []);
+
+  // 登录后拉取云端最近 40 条网页对话历史；未登录或离线则保留本机缓存
+  useEffect(() => {
+    let cancelled = false;
+    if (messages.length > 0) {
+      scrollChatToBottom(false);
+    }
+    if (!onLoadChatHistory) return;
+    void onLoadChatHistory(40).then((remote) => {
+      if (cancelled || hasLocalInteractionRef.current || remote === null) return;
+      setMessages(remote);
+      writeLocalChat(chatStorageKey, remote);
+      scrollChatToBottom(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onLoadChatHistory, chatStorageKey]);
+
+  // 清理二次确认计时器
+  useEffect(() => {
+    return () => {
+      if (clearTimerRef.current !== null) window.clearTimeout(clearTimerRef.current);
+    };
+  }, []);
+
+  const appendMessages = useCallback(
+    (incoming: WebChatMessage[]) => {
+      hasLocalInteractionRef.current = true;
+      setMessages((prev) => {
+        const next = [...prev, ...incoming].slice(-100);
+        writeLocalChat(chatStorageKey, next);
+        return next;
+      });
+      scrollChatToBottom(true);
+    },
+    [chatStorageKey, scrollChatToBottom]
+  );
 
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,41 +208,119 @@ export default function WorkbenchSection({
 
   const handleBreakdownActiveTask = async () => {
     if (loading) return;
+    setConfirmClear(false);
     const target = activeTask?.text ?? '';
     let steps = activeTask?.substeps;
     if (activeTask && onBreakdown) {
       setLoading('task');
-      try { steps = (await onBreakdown(activeTask)) ?? steps; }
-      finally { setLoading(null); }
+      scrollChatToBottom(true);
+      try {
+        steps = (await onBreakdown(activeTask)) ?? steps;
+      } finally {
+        setLoading(null);
+      }
     }
-    const now = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-    setBreakdownReply({
-      id: `bd-${Date.now()}`,
-      honestFallback: false,
-      opening: target ? `围绕「${target}」按三步拆开：` : '先绑定一件待办，再按三步走：',
-      body: steps?.length ? steps.map((step, i) => (i + 1) + '. ' + step).join('\n') : buildGoalBreakdownLine(target),
-      closing: '每完成一小步就回来勾掉，一轮专注只盯主干。',
-      timestamp: now,
-    });
+    const fallbackSteps = target
+      ? [
+          '先花三分钟列出最小完成标准，不加额外需求',
+          '集中二十分钟只推进核心主干，别中途切窗口',
+          '最后两分钟自查结果并在工作台勾掉它',
+        ]
+      : ['明确完成标准', '先把最卡手的一小块做通', '留五分钟核对并收尾'];
+    const finalSteps = steps?.length ? steps : fallbackSteps;
+    const lead = target ? `围绕「${target}」按三步拆开：` : '先绑定一件待办，再按三步走：';
+    const bodyText = `${lead}\n${finalSteps.map((step, i) => `${i + 1}. ${step}`).join('\n')}`;
+    appendMessages([
+      {
+        id: `bd-${recordId()}`,
+        role: 'assistant',
+        content: bodyText,
+        metaTag: 'breakdown',
+        createdAt: new Date().toISOString(),
+      },
+    ]);
   };
 
   const handleAskWorkbench = async (promptText: string) => {
     const cleaned = promptText.trim();
     if (!cleaned || loading) return;
+    setConfirmClear(false);
+    setQuestion('');
+    appendMessages([
+      {
+        id: `u-${recordId()}`,
+        role: 'user',
+        content: cleaned,
+        metaTag: '',
+        createdAt: new Date().toISOString(),
+      },
+    ]);
     setLoading('question');
     try {
-      const text = await onChat?.(cleaned);
-      setBreakdownReply(text ? {
-        id: `reply-${Date.now()}`,
-        honestFallback: false,
-        opening: '',
-        body: text,
-        closing: '',
-        timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
-      } : replyLocally(cleaned));
-      setQuestion(current => current.trim() === cleaned ? '' : current);
+      const cloudText = await onChat?.(cleaned);
+      if (cloudText) {
+        appendMessages([
+          {
+            id: `a-${recordId()}`,
+            role: 'assistant',
+            content: cloudText,
+            metaTag: '',
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+      } else {
+        const local = replyLocally(cleaned);
+        const parts = [
+          local.opening && local.opening !== '本机回复' ? local.opening : '',
+          local.body,
+          local.closing ? `“${local.closing}”` : '',
+        ].filter(Boolean);
+        appendMessages([
+          {
+            id: `f-${recordId()}`,
+            role: 'assistant',
+            content: parts.join('\n\n'),
+            metaTag: 'fallback',
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+      }
     } finally {
       setLoading(null);
+    }
+  };
+
+  const handleRequestClear = () => {
+    if (loading) return;
+    setConfirmClear(true);
+    if (clearTimerRef.current !== null) window.clearTimeout(clearTimerRef.current);
+    clearTimerRef.current = window.setTimeout(() => {
+      setConfirmClear(false);
+      clearTimerRef.current = null;
+    }, 4500);
+  };
+
+  const handleConfirmClear = async () => {
+    if (clearTimerRef.current !== null) {
+      window.clearTimeout(clearTimerRef.current);
+      clearTimerRef.current = null;
+    }
+    setConfirmClear(false);
+    hasLocalInteractionRef.current = true;
+    setMessages([]);
+    writeLocalChat(chatStorageKey, []);
+    if (onClearChatHistory) {
+      await onClearChatHistory();
+    }
+  };
+
+  const handleChatWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (el.scrollHeight <= el.clientHeight) return;
+    const atTop = el.scrollTop <= 0;
+    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+    if ((e.deltaY < 0 && !atTop) || (e.deltaY > 0 && !atBottom)) {
+      e.stopPropagation();
     }
   };
 
@@ -118,7 +337,7 @@ export default function WorkbenchSection({
   return (
     <section
       id="section-workbench"
-      className="relative mx-auto w-full max-w-[1380px] scroll-mt-20 px-6 py-24 sm:px-10 md:py-28 lg:px-14"
+      className="relative mx-auto w-full max-w-[1380px] scroll-mt-20 px-6 py-16 sm:px-10 md:py-20 lg:px-14"
     >
       <EditorialSectionHeader
         index="01"
@@ -127,9 +346,9 @@ export default function WorkbenchSection({
         subtitle="与首屏番茄钟双向绑定，完成一轮自动记一枚墨点"
       />
 
-      <div className="grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
-        {/* 左栏：待办清单（带专注墨点）+ 帮我拆步骤 */}
-        <ScrollReveal className="flex flex-col gap-12 lg:col-span-6 lg:border-r lg:border-hairline lg:pr-12">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
+        {/* 左栏：待办清单（带专注墨点）+ 书房对谈手记风多轮窗 */}
+        <ScrollReveal className="flex min-w-0 flex-col gap-9 lg:col-span-6 lg:border-r lg:border-hairline lg:pr-12">
           {/* 双向待办列表 */}
           <div>
             <div className="flex items-baseline justify-between border-b border-hairline pb-3">
@@ -160,11 +379,11 @@ export default function WorkbenchSection({
               </button>
             </form>
 
-            <ul className="mt-4 divide-y divide-hairline border-b border-hairline">
+            <ul className="mt-3 max-h-[240px] divide-y divide-hairline overflow-y-auto border-b border-hairline editorial-scrollbar pr-1" data-lenis-prevent="">
               {tasks.map((task) => {
                 const isBound = task.id === activeTaskId;
                 return (
-                  <li key={task.id} className="group flex items-start justify-between gap-3 py-3.5">
+                  <li key={task.id} className="group flex items-start justify-between gap-3 py-3">
                     <button
                       type="button"
                       onClick={() => onToggleTask(task.id)}
@@ -187,7 +406,6 @@ export default function WorkbenchSection({
                         >
                           {task.text}
                         </span>
-                        {/* 每完成一轮专注累加的深钴蓝墨点 */}
                         {task.pomodoros > 0 && (
                           <span className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-cobalt">
                             {'●'.repeat(Math.min(8, task.pomodoros))}
@@ -225,29 +443,229 @@ export default function WorkbenchSection({
             </ul>
           </div>
 
-          {/* 帮我拆步骤 */}
-          <div className="border-t border-hairline pt-8">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3">
-              <h3 className="font-mincho text-sm font-medium tracking-[0.22em] text-ink">
-                帮我拆步骤
+          {/* 书房对谈手记风 · 三段式固定高度多轮对话窗 */}
+          <div
+            data-workbench-chat="true"
+            className="flex flex-col border border-hairline bg-paper-card"
+          >
+            {/* 顶栏：标题 + 按当前绑定任务拆步骤 + 轻量二次确认清空记录 */}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-hairline px-4 py-3">
+              <h3 className="font-mincho text-sm font-medium tracking-[0.2em] text-ink">
+                与零源对话 · 拆步骤
               </h3>
-              <button
-                type="button"
-                onClick={handleBreakdownActiveTask}
-                disabled={!!loading}
-                aria-busy={loading === 'task'}
-                className="whitespace-nowrap border-b border-ink pb-0.5 font-mincho text-xs tracking-[0.14em] text-ink transition-colors hover:border-cobalt hover:text-cobalt"
-              >
-                {loading === 'task' ? <span className="motion-safe:animate-pulse">正在拆分…</span> : '按当前绑定任务拆 1 / 2 / 3 →'}
-              </button>
+
+              <div className="flex flex-wrap items-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => void handleBreakdownActiveTask()}
+                  disabled={!!loading}
+                  aria-busy={loading === 'task'}
+                  className="whitespace-nowrap border-b border-ink pb-0.5 font-mincho text-xs tracking-[0.12em] text-ink transition-colors hover:border-cobalt hover:text-cobalt disabled:opacity-45"
+                >
+                  {loading === 'task' ? (
+                    <span className="motion-safe:animate-pulse">正在拆分…</span>
+                  ) : (
+                    '按当前绑定任务拆 1 / 2 / 3 →'
+                  )}
+                </button>
+
+                {messages.length > 0 && (
+                  confirmClear ? (
+                    <span className="inline-flex items-center gap-2 font-mincho text-[11.5px]">
+                      <button
+                        type="button"
+                        onClick={() => void handleConfirmClear()}
+                        className="border-b border-blush pb-0.5 text-blush transition-opacity hover:opacity-80"
+                      >
+                        确认清空
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClear(false)}
+                        className="text-ink-faint transition-colors hover:text-ink"
+                      >
+                        取消
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleRequestClear}
+                      disabled={!!loading}
+                      title="仅清空当前网页展示记录，不影响云端长期记忆"
+                      className="whitespace-nowrap font-mincho text-[11.5px] tracking-[0.1em] text-ink-faint transition-colors hover:text-ink disabled:opacity-35"
+                    >
+                      清空记录
+                    </button>
+                  )
+                )}
+              </div>
             </div>
 
+            {/* 中段：严格限高可滚动多轮历史区（data-lenis-prevent 防止 Lenis 抢滚轮） */}
+            <div
+              ref={chatListRef}
+              data-workbench-chat-list="true"
+              data-lenis-prevent=""
+              onWheel={handleChatWheel}
+              role="log"
+              aria-live="polite"
+              aria-label="与零源的多轮对谈记录"
+              className="editorial-scrollbar h-[clamp(240px,34dvh,360px)] space-y-4 overflow-y-auto overscroll-contain px-4 py-3.5"
+            >
+              {messages.length === 0 && !loading && (
+                activeTask?.substeps?.length === 3 ? (
+                  <div className="border-l-2 border-nebula py-0.5 pl-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mincho text-xs font-medium tracking-[0.18em] text-ink">
+                          零源
+                        </span>
+                        <span aria-hidden="true" className="text-ink-faint">
+                          |
+                        </span>
+                        <span className="font-mono text-[10px] tracking-[0.12em] text-ink-muted">
+                          已存步骤
+                        </span>
+                      </div>
+                    </div>
+                    <ol className="mt-1.5 list-inside list-decimal space-y-1 text-[13px] leading-[1.65] text-ink-secondary">
+                      {activeTask.substeps.map((step, i) => (
+                        <li key={i}>{step}</li>
+                      ))}
+                    </ol>
+                  </div>
+                ) : (
+                  <div className="flex h-full items-center justify-center px-4 text-center font-mincho text-xs leading-7 tracking-[0.12em] text-ink-muted">
+                    有拿不准的题、要拆的步骤，或者想随口聊两句，都可以直接写在下面。
+                  </div>
+                )
+              )}
+
+              {messages.map((msg) => {
+                const timeText = formatMessageHHMM(msg.createdAt);
+
+                if (msg.role === 'user') {
+                  const paragraphs = normalizeParagraphs(msg.content);
+                  return (
+                    <article
+                      key={msg.id}
+                      data-chat-role="user"
+                      className="border-l border-hairline-strong bg-paper-inset px-3.5 py-2.5"
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="font-mincho text-[11.5px] tracking-[0.14em] text-ink-muted">
+                          {displayUserLabel}
+                        </span>
+                        {timeText && (
+                          <span
+                            className="font-mono text-[10px] text-ink-faint"
+                            style={{ fontVariantNumeric: 'tabular-nums' }}
+                          >
+                            {timeText}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 space-y-1.5 text-[13px] leading-[1.65] text-ink-secondary">
+                        {paragraphs.map((para, idx) => (
+                          <p key={idx} className="whitespace-pre-line break-words">
+                            {para}
+                          </p>
+                        ))}
+                      </div>
+                    </article>
+                  );
+                }
+
+                const tagLabel = metaTagLabel(msg.metaTag);
+                const parsedBreakdown =
+                  msg.metaTag === 'breakdown' ? parseBreakdownContent(msg.content) : null;
+                const paragraphs = parsedBreakdown ? [] : normalizeParagraphs(msg.content);
+                const accentBorder =
+                  msg.metaTag === 'breakdown'
+                    ? 'border-nebula'
+                    : msg.metaTag === 'fallback'
+                      ? 'border-hairline-strong'
+                      : 'border-cobalt';
+
+                return (
+                  <article
+                    key={msg.id}
+                    data-chat-role="assistant"
+                    className={`border-l-2 py-0.5 pl-3.5 ${accentBorder}`}
+                  >
+                    <div
+                      data-chat-header="assistant"
+                      className="flex items-baseline justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="font-mincho text-xs font-medium tracking-[0.18em] text-ink">
+                          零源
+                        </span>
+                        {tagLabel && (
+                          <>
+                            <span aria-hidden="true" className="text-ink-faint">
+                              |
+                            </span>
+                            <span className="font-mono text-[10px] tracking-[0.12em] text-ink-muted">
+                              {tagLabel}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      {timeText && (
+                        <span
+                          className="font-mono text-[10px] text-ink-faint"
+                          style={{ fontVariantNumeric: 'tabular-nums' }}
+                        >
+                          {timeText}
+                        </span>
+                      )}
+                    </div>
+
+                    {parsedBreakdown ? (
+                      <div className="mt-1.5 space-y-1.5 text-[13px] leading-[1.65] text-ink-secondary">
+                        {parsedBreakdown.lead && (
+                          <p className="font-mincho text-xs text-ink">{parsedBreakdown.lead}</p>
+                        )}
+                        <ol className="list-inside list-decimal space-y-1">
+                          {parsedBreakdown.steps.map((step, i) => (
+                            <li key={i} className="break-words">
+                              {step}
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    ) : (
+                      <div className="mt-1.5 space-y-2 text-[13px] leading-[1.65] text-ink-secondary">
+                        {paragraphs.map((para, idx) => (
+                          <p key={idx} className="whitespace-pre-line break-words">
+                            {para}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+
+              {loading && (
+                <div
+                  data-chat-waiting="true"
+                  className="border-l border-hairline-strong py-1 pl-3.5 font-mincho text-xs tracking-[0.12em] text-ink-muted motion-safe:animate-pulse"
+                >
+                  {loading === 'task' ? '零源正在拆步骤……' : '零源正在翻笔记……'}
+                </div>
+              )}
+            </div>
+
+            {/* 底栏：锚定输入区（自上而下阅读与输入动线，发送期间防重复提交） */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleAskWorkbench(question);
               }}
-              className="mt-2 flex items-end gap-3"
+              className="flex items-end gap-3 border-t border-hairline bg-paper-card px-4 py-3"
             >
               <input
                 type="text"
@@ -256,45 +674,21 @@ export default function WorkbenchSection({
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="问零源一句，也可以请她拆步骤……"
                 aria-label="给零源的消息"
-                className="flex-1 border-b border-hairline-strong bg-transparent pb-1.5 text-xs text-ink placeholder:text-ink-faint focus:border-nebula focus:outline-none"
+                className="min-w-0 flex-1 border-b border-hairline-strong bg-transparent pb-1.5 text-xs text-ink placeholder:text-ink-faint focus:border-cobalt focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!question.trim() || !!loading}
-                className="whitespace-nowrap border border-hairline-strong px-4 py-1.5 font-mincho text-xs tracking-[0.16em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-canvas disabled:opacity-35"
+                className="shrink-0 whitespace-nowrap border border-hairline-strong px-4 py-1.5 font-mincho text-xs tracking-[0.16em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-canvas disabled:opacity-35"
               >
                 {loading === 'question' ? '整理中…' : '发送'}
               </button>
             </form>
-
-            {!breakdownReply && activeTask?.substeps?.length === 3 && (
-              <ol className="mt-5 list-inside list-decimal border-l border-cobalt pl-4 text-[13px] leading-7 text-ink-secondary">
-                {activeTask.substeps.map((step, i) => <li key={i}>{step}</li>)}
-              </ol>
-            )}
-            {breakdownReply && (
-              <div role="status" className="mt-5 border-l border-cobalt pl-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mincho text-xs tracking-[0.18em] text-ink">零源</span>
-                    <AhogeMoodMark mood={breakdownReply.honestFallback ? 'shy' : 'focused'} />
-                  </div>
-                  <span className="font-mono text-[10px] text-ink-faint">
-                    {breakdownReply.timestamp}
-                  </span>
-                </div>
-                {breakdownReply.opening && <p className="mt-2 font-mincho text-xs text-ink">{breakdownReply.opening}</p>}
-                <div className="mt-2 whitespace-pre-line break-words text-[13px] leading-7 text-ink-secondary">
-                  {breakdownReply.body}
-                </div>
-                {breakdownReply.closing && <p className="mt-2 text-xs text-ink-muted">“{breakdownReply.closing}”</p>}
-              </div>
-            )}
           </div>
         </ScrollReveal>
 
         {/* 右栏：今日专注流水账本（按自然日记录）+ 快捷归档模板 */}
-        <ScrollReveal delayMs={80} className="flex flex-col gap-12 lg:col-span-6">
+        <ScrollReveal delayMs={80} className="flex min-w-0 flex-col gap-10 lg:col-span-6">
           {/* 今日专注流水账本 */}
           <div>
             <div className="flex items-baseline justify-between border-b border-hairline pb-3">

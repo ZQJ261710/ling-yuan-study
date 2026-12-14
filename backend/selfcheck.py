@@ -127,14 +127,31 @@ def check(client, config):
         config.write_text(f"LLM_API_KEY=mock\nLLM_BASE_URL=http://127.0.0.1:{provider.server_port}/v1\n"
                           "LLM_MODEL=mock\nAI_DAILY_LIMIT_PER_USER=2\n", encoding="utf-8")
         call("/memory", {"profile_summary": "准备物理竞赛"}, a, method="PATCH")
+        call("/ai/chat/history", status=401)
         result = call("/ai/chat", {"prompt": "  早上好  "}, a)
         assert result["source"] == "llm" and "\n物理竞赛" in result["text"]
         assert call("/ai/chat", {"prompt": "接着刚才说"}, a)["source"] == "llm"
+        hist_a = call("/ai/chat/history?limit=40", token=a)["messages"]
+        assert any(m["meta_tag"] == "breakdown" for m in hist_a)
+        assert [m["content"] for m in hist_a[-4:]] == [
+            "早上好",
+            "早上好。\n物理竞赛复习从昨天标出的那道题开始吧。",
+            "接着刚才说",
+            "好的，接着刚才的物理竞赛题讲。",
+        ]
+        hist_b_before = call("/ai/chat/history?limit=40", token=b)["messages"]
+        assert not any("物理竞赛" in m["content"] or m["content"] == "早上好" for m in hist_b_before)
         assert call("/ai/greeting?local_hour=20", token=a)["source"] == "fallback"
         assert call("/ai/greeting?local_hour=13", token=b)["source"] == "llm"
         assert call("/ai/greeting?local_hour=14", token=b)["cached"]
         assert call("/ai/chat", prompt, b)["source"] == "llm"
         assert call("/ai/chat", {"prompt": "再来一句"}, b)["source"] == "fallback"
+        cleared = call("/ai/chat/history", token=a, method="DELETE")
+        assert cleared["deleted"] >= 5
+        assert call("/ai/chat/history?limit=40", token=a)["messages"] == []
+        # 清空网页展示历史不影响云端长期记忆和其他账号记录
+        assert call("/memory", token=a)["profile_summary"] == "准备物理竞赛"
+        assert len(call("/ai/chat/history?limit=40", token=b)["messages"]) >= 2
         call("/memory", {"clear": True}, a, method="PATCH")
         config.write_text(config.read_text(encoding="utf-8").replace("AI_DAILY_LIMIT_PER_USER=2", "AI_DAILY_LIMIT_PER_USER=4"), encoding="utf-8")
         assert call("/ai/chat", {"prompt": "清空后再问"}, a)["source"] == "llm"
@@ -145,7 +162,7 @@ def check(client, config):
         elapsed = time.monotonic() - t0
         assert timed_out["source"] == "fallback" and elapsed < 2.0, (timed_out, elapsed)
         provider.shutdown()
-    print("PASS chat auth / memory / shared quota / hot reload / timeout", flush=True)
+    print("PASS chat auth / memory / history / shared quota / hot reload / timeout", flush=True)
 
 
 if __name__ == "__main__":
@@ -154,7 +171,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=ROOT) as folder, httpx.Client(timeout=30, trust_env=False) as client:
         config = Path(folder) / ".env"
         config.write_text("INVITE_CODE=friends\nLLM_API_KEY=\n", encoding="utf-8")
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("LLM_", "AI_DAILY", "INVITE_CODE", "JWT_SECRET"))}
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("LLM_", "AI_DAILY", "INVITE_CODE", "JWT_SECRET", "YUI_"))}
         env.update(LINGYUAN_DATA_DIR=folder, LINGYUAN_ENV=str(config))
         proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(PORT),
                                 "--no-access-log"], cwd=ROOT, env=env)

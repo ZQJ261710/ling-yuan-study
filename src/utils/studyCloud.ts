@@ -57,6 +57,13 @@ export interface Preferences {
   linked_sound?: Exclude<AmbientSoundKey, 'mute'>;
 }
 export interface Memory { profile_summary: string; study_habits: string; recent_context: string }
+export interface WebChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  metaTag?: '' | 'breakdown' | 'fallback';
+  createdAt: string;
+}
 export interface Passport {
   access_token: string;
   user: { id: number; username: string; nickname: string; preferences: Preferences };

@@ -1147,8 +1147,16 @@ export default function App() {
 
                 <WorkbenchSection
                   key={'work-' + (account?.user.id ?? 'guest')}
+                  userNickname={account?.user.nickname}
+                  chatStorageKey={
+                    account
+                      ? `lingyuan_web_chat_v1:${account.user.id}`
+                      : 'lingyuan_web_chat_guest_v1'
+                  }
                   onBreakdown={account ? cloud.breakdown : undefined}
                   onChat={account ? cloud.chat : undefined}
+                  onLoadChatHistory={account ? cloud.loadChatHistory : undefined}
+                  onClearChatHistory={account ? cloud.clearChatHistory : undefined}
                   tasks={tasks}
                   activeTaskId={activeTask?.id ?? null}
                   scheme={scheme}

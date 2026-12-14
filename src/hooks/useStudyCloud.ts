@@ -3,7 +3,7 @@ import { getTodayDateKey, type DeskTask, type FocusLedgerEntry } from '../data/l
 import {
   api, apiBase, authKey, cacheKey, changeTasks, CloudError, emptyPending, emptySpace, emptyStats,
   fromSnapshot, guestSpace, importGuest, offset, read, rolloverGuest, saveGuest, toSession, write,
-  type Memory, type Passport, type Preferences, type Snapshot, type Workspace,
+  type Memory, type Passport, type Preferences, type Snapshot, type WebChatMessage, type Workspace,
 } from '../utils/studyCloud';
 
 const mergePath = () => '/sync/merge?tz_offset=' + offset();
@@ -280,7 +280,7 @@ export function useStudyCloud(scholar: boolean) {
     }
   };
 
-  const chat = async (prompt: string) => {
+  const chat = useCallback(async (prompt: string) => {
     const auth = owner.current;
     if (!auth) return;
     try {
@@ -292,7 +292,46 @@ export function useStudyCloud(scholar: boolean) {
     } catch (error) {
       if (error instanceof CloudError && error.status === 401) fail(auth, error);
     }
-  };
+  }, [fail]);
+
+  const loadChatHistory = useCallback(async (limit = 40): Promise<WebChatMessage[] | null> => {
+    const auth = owner.current;
+    if (!auth) return null;
+    try {
+      const data = await api<{
+        messages: Array<{
+          id: number;
+          role: 'user' | 'assistant';
+          content: string;
+          meta_tag?: string;
+          created_at: string;
+        }>;
+      }>(`/ai/chat/history?limit=${limit}`, auth.access_token);
+      if (owner.current !== auth || !Array.isArray(data.messages)) return null;
+      return data.messages.map((m) => ({
+        id: `srv-${m.id}`,
+        role: m.role === 'user' ? 'user' : 'assistant',
+        content: m.content,
+        metaTag: m.meta_tag === 'breakdown' || m.meta_tag === 'fallback' ? m.meta_tag : '',
+        createdAt: m.created_at,
+      }));
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) fail(auth, error);
+      return null;
+    }
+  }, [fail]);
+
+  const clearChatHistory = useCallback(async (): Promise<boolean> => {
+    const auth = owner.current;
+    if (!auth) return false;
+    try {
+      await api<{ deleted: number }>('/ai/chat/history', auth.access_token, undefined, 'DELETE');
+      return owner.current === auth;
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) fail(auth, error);
+      return false;
+    }
+  }, [fail]);
 
   const editMemory = async (patch: Memory | { clear: true }) => {
     const auth = owner.current;
@@ -312,7 +351,7 @@ export function useStudyCloud(scholar: boolean) {
   };
 
   return { account, space, message, online, drawer, setDrawer, memory, editMemory, line,
-    setTasks, finish, prefer, breakdown, chat, authenticate, logout, sync };
+    setTasks, finish, prefer, breakdown, chat, loadChatHistory, clearChatHistory, authenticate, logout, sync };
 }
 
 export type StudyCloud = ReturnType<typeof useStudyCloud>;

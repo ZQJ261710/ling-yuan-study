@@ -32,3 +32,12 @@ CREATE TABLE IF NOT EXISTS ai_usage_daily (
  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  date_str TEXT NOT NULL, call_count INTEGER NOT NULL, PRIMARY KEY(user_id,date_str)
 );
+CREATE TABLE IF NOT EXISTS web_chat_messages (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ role TEXT NOT NULL CHECK(role IN ('user','assistant')),
+ content TEXT NOT NULL,
+ meta_tag TEXT NOT NULL DEFAULT '',
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS web_chat_by_user ON web_chat_messages(user_id, id DESC);
