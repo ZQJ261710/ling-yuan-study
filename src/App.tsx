@@ -975,6 +975,26 @@ export default function App() {
     setLastNoteReceipt(newNote);
   }, []);
 
+  const handleCloudChat = useCallback(
+    async (prompt: string) => {
+      const result = await cloud.chat(prompt);
+      if (
+        result?.tasksChanged &&
+        result.taskActions.some(
+          (a) =>
+            a.includes('绑定焦点') ||
+            a.includes('切换焦点') ||
+            a.includes('设为焦点') ||
+            a.includes('完成待办')
+        )
+      ) {
+        setActiveTaskId(null);
+      }
+      return result;
+    },
+    [cloud.chat]
+  );
+
   const totalPhaseSeconds = getPhaseSeconds(scheme, phase);
 
   return (
@@ -1154,7 +1174,7 @@ export default function App() {
                       : 'lingyuan_web_chat_guest_v1'
                   }
                   onBreakdown={account ? cloud.breakdown : undefined}
-                  onChat={account ? cloud.chat : undefined}
+                  onChat={account ? handleCloudChat : undefined}
                   onLoadChatHistory={account ? cloud.loadChatHistory : undefined}
                   onClearChatHistory={account ? cloud.clearChatHistory : undefined}
                   tasks={tasks}

@@ -7,7 +7,8 @@ import {
   type FocusDailyStats,
   type PomodoroSchemeKey,
 } from '../data/lingyuanData';
-import { recordId, type WebChatMessage } from '../utils/studyCloud';
+import { recordId, type CloudChatReply, type WebChatMessage } from '../utils/studyCloud';
+import ChatMarkdown, { renderInlineMarkdown } from './ChatMarkdown';
 import EditorialSectionHeader from './EditorialSectionHeader';
 import { CheckHairline, CloseHairline, CopyHairline } from './HairlineDecor';
 import ScrollReveal from './ScrollReveal';
@@ -16,7 +17,7 @@ interface WorkbenchSectionProps {
   userNickname?: string;
   chatStorageKey: string;
   onBreakdown?: (task: DeskTask) => Promise<string[] | undefined>;
-  onChat?: (prompt: string) => Promise<string | undefined>;
+  onChat?: (prompt: string) => Promise<CloudChatReply | undefined>;
   onLoadChatHistory?: (limit?: number) => Promise<WebChatMessage[] | null>;
   onClearChatHistory?: () => Promise<boolean>;
   tasks: DeskTask[];
@@ -105,6 +106,7 @@ function parseBreakdownContent(content: string): { lead: string; steps: string[]
 
 function metaTagLabel(metaTag?: WebChatMessage['metaTag']): string {
   if (metaTag === 'breakdown') return '任务拆解';
+  if (metaTag === 'task_updated') return '已同步待办';
   if (metaTag === 'fallback') return '本地回退';
   return '';
 }
@@ -257,14 +259,15 @@ export default function WorkbenchSection({
     ]);
     setLoading('question');
     try {
-      const cloudText = await onChat?.(cleaned);
-      if (cloudText) {
+      const cloudReply = await onChat?.(cleaned);
+      if (cloudReply) {
         appendMessages([
           {
             id: `a-${recordId()}`,
             role: 'assistant',
-            content: cloudText,
-            metaTag: '',
+            content: cloudReply.text,
+            metaTag: cloudReply.tasksChanged ? 'task_updated' : '',
+            taskActions: cloudReply.taskActions,
             createdAt: new Date().toISOString(),
           },
         ]);
@@ -580,7 +583,6 @@ export default function WorkbenchSection({
                 const tagLabel = metaTagLabel(msg.metaTag);
                 const parsedBreakdown =
                   msg.metaTag === 'breakdown' ? parseBreakdownContent(msg.content) : null;
-                const paragraphs = parsedBreakdown ? [] : normalizeParagraphs(msg.content);
                 const accentBorder =
                   msg.metaTag === 'breakdown'
                     ? 'border-nebula'
@@ -626,24 +628,26 @@ export default function WorkbenchSection({
                     {parsedBreakdown ? (
                       <div className="mt-1.5 space-y-1.5 text-[13px] leading-[1.65] text-ink-secondary">
                         {parsedBreakdown.lead && (
-                          <p className="font-mincho text-xs text-ink">{parsedBreakdown.lead}</p>
+                          <p className="font-mincho text-xs text-ink">
+                            {renderInlineMarkdown(parsedBreakdown.lead)}
+                          </p>
                         )}
                         <ol className="list-inside list-decimal space-y-1">
                           {parsedBreakdown.steps.map((step, i) => (
                             <li key={i} className="break-words">
-                              {step}
+                              {renderInlineMarkdown(step)}
                             </li>
                           ))}
                         </ol>
                       </div>
                     ) : (
-                      <div className="mt-1.5 space-y-2 text-[13px] leading-[1.65] text-ink-secondary">
-                        {paragraphs.map((para, idx) => (
-                          <p key={idx} className="whitespace-pre-line break-words">
-                            {para}
-                          </p>
-                        ))}
-                      </div>
+                      <ChatMarkdown content={msg.content} className="mt-1.5" />
+                    )}
+
+                    {msg.taskActions && msg.taskActions.length > 0 && (
+                      <p className="mt-2 border-t border-hairline pt-1.5 font-mono text-[10px] tracking-[0.12em] text-cobalt">
+                        已同步 · {msg.taskActions.join(' / ')}
+                      </p>
                     )}
                   </article>
                 );

@@ -3,7 +3,8 @@ import { getTodayDateKey, type DeskTask, type FocusLedgerEntry } from '../data/l
 import {
   api, apiBase, authKey, cacheKey, changeTasks, CloudError, emptyPending, emptySpace, emptyStats,
   fromSnapshot, guestSpace, importGuest, offset, read, rolloverGuest, saveGuest, toSession, write,
-  type Memory, type Passport, type Preferences, type Snapshot, type WebChatMessage, type Workspace,
+  type CloudChatReply, type Memory, type Passport, type Preferences, type Snapshot,
+  type WebChatMessage, type Workspace,
 } from '../utils/studyCloud';
 
 const mergePath = () => '/sync/merge?tz_offset=' + offset();
@@ -280,19 +281,34 @@ export function useStudyCloud(scholar: boolean) {
     }
   };
 
-  const chat = useCallback(async (prompt: string) => {
+  const chat = useCallback(async (prompt: string): Promise<CloudChatReply | undefined> => {
     const auth = owner.current;
     if (!auth) return;
     try {
-      const reply = await api<{ text: string; source: 'llm' | 'fallback' }>(
-        '/ai/chat', auth.access_token, { prompt });
+      const reply = await api<{
+        text: string;
+        source: 'llm' | 'fallback';
+        tasks_changed?: boolean;
+        task_actions?: string[];
+      }>('/ai/chat', auth.access_token, { prompt });
       if (owner.current === auth && reply.source === 'llm' && typeof reply.text === 'string') {
-        return reply.text.trim();
+        const tasksChanged = !!reply.tasks_changed;
+        const taskActions = Array.isArray(reply.task_actions)
+          ? reply.task_actions.filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
+          : [];
+        if (tasksChanged) {
+          await flush();
+        }
+        return {
+          text: reply.text.trim(),
+          tasksChanged,
+          taskActions,
+        };
       }
     } catch (error) {
       if (error instanceof CloudError && error.status === 401) fail(auth, error);
     }
-  }, [fail]);
+  }, [fail, flush]);
 
   const loadChatHistory = useCallback(async (limit = 40): Promise<WebChatMessage[] | null> => {
     const auth = owner.current;
@@ -312,7 +328,10 @@ export function useStudyCloud(scholar: boolean) {
         id: `srv-${m.id}`,
         role: m.role === 'user' ? 'user' : 'assistant',
         content: m.content,
-        metaTag: m.meta_tag === 'breakdown' || m.meta_tag === 'fallback' ? m.meta_tag : '',
+        metaTag:
+          m.meta_tag === 'breakdown' || m.meta_tag === 'fallback' || m.meta_tag === 'task_updated'
+            ? m.meta_tag
+            : '',
         createdAt: m.created_at,
       }));
     } catch (error) {

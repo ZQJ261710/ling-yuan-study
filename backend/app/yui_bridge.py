@@ -1,0 +1,793 @@
+"""WebSocket device capability bridge connecting lingyuan-backend to yui-kernel /v1/ws."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+from typing import Any
+from urllib.parse import urlencode
+from uuid import uuid4
+
+import websockets
+from pydantic import ValidationError
+
+from .core import db, settings
+from .store import Changes, Task, create_task, find_task, task_dict, update_task
+
+_LOGGER = logging.getLogger(__name__)
+
+DEVICE_ID = "lingyuan-web"
+DEVICE_NAME = "零源学习工作台"
+DEVICE_TYPE = "web_study_workbench"
+PLATFORM = "web"
+
+CAPABILITIES: list[dict[str, Any]] = [
+    {
+        "name": "list_tasks",
+        "description": "查看当前用户在网站学习工作台中的未完成与近期已完成待办清单。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "include_done": {
+                    "type": "boolean",
+                    "description": "是否包含近期已完成的任务，默认 true",
+                    "default": True,
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "返回条数上限（1~50），默认 20",
+                    "default": 20,
+                },
+            },
+            "required": [],
+        },
+        "risk": "safe",
+    },
+    {
+        "name": "add_task",
+        "description": "在当前用户的网站学习工作台新增一条待办任务，可选顺手设为当前番茄钟焦点或附带拆解子步骤。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "description": "待办任务标题（1~1000字）",
+                },
+                "set_focus": {
+                    "type": "boolean",
+                    "description": "为 true 时将新任务设为当前番茄钟绑定焦点任务",
+                    "default": False,
+                },
+                "substeps": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "可选，最多 3 个具体执行子步骤",
+                },
+            },
+            "required": ["title"],
+        },
+        "risk": "safe",
+    },
+    {
+        "name": "complete_task",
+        "description": "将当前用户的指定未完成待办标记为已完成（支持传 task_id 或按 title 匹配）。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "task_id": {
+                    "type": "string",
+                    "description": "待办任务 ID（可选，优先精确匹配）",
+                },
+                "title": {
+                    "type": "string",
+                    "description": "待办任务标题或关键词（可选）",
+                },
+            },
+            "required": [],
+        },
+        "risk": "safe",
+    },
+    {
+        "name": "set_focus_task",
+        "description": "将当前用户的某条未完成待办设为首屏番茄钟绑定的焦点任务（支持传 task_id 或按 title 匹配）。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "task_id": {
+                    "type": "string",
+                    "description": "待办任务 ID（可选）",
+                },
+                "title": {
+                    "type": "string",
+                    "description": "待办任务标题或关键词（可选）",
+                },
+            },
+            "required": [],
+        },
+        "risk": "safe",
+    },
+]
+
+
+def resolve_yui_identity(uid: int, cfg: dict[str, Any] | None = None) -> tuple[str, bool]:
+    cfg = cfg if cfg is not None else settings()
+    owner_raw = str(cfg.get("YUI_OWNER_UID") or "").strip()
+    if owner_raw.isdigit() and int(owner_raw) == uid:
+        return "owner", True
+    return f"study_{uid}", False
+
+
+def _build_ws_url(base_url: str, yui_user_id: str) -> str:
+    clean = base_url.strip().rstrip("/")
+    if clean.startswith("https://"):
+        ws_base = "wss://" + clean[len("https://") :]
+    elif clean.startswith("http://"):
+        ws_base = "ws://" + clean[len("http://") :]
+    elif clean.startswith(("ws://", "wss://")):
+        ws_base = clean
+    else:
+        ws_base = "ws://" + clean
+    query = urlencode(
+        {
+            "user_id": yui_user_id,
+            "channel": "lingyuan_study",
+            "device_id": DEVICE_ID,
+            "topics": "device_invoke",
+        }
+    )
+    return f"{ws_base}/v1/ws?{query}"
+
+
+def _serialize_task(row_or_dict: Any) -> dict[str, Any]:
+    data = dict(row_or_dict)
+    if "substeps_json" in data:
+        data["substeps"] = json.loads(data.pop("substeps_json") or "[]")
+    return {
+        "id": str(data["id"]),
+        "title": str(data["title"]),
+        "status": str(data["status"]),
+        "priority": str(data.get("priority") or "normal"),
+        "pomodoro_dots": int(data.get("pomodoro_dots") or 0),
+        "substeps": list(data.get("substeps") or []),
+    }
+
+
+def _match_todo_task(
+    todo_rows: list[dict[str, Any]], task_id: str, title: str
+) -> tuple[dict[str, Any] | None, str, list[dict[str, str]]]:
+    if task_id:
+        for row in todo_rows:
+            if row["id"] == task_id:
+                return row, "", []
+        return None, f"未在未完成待办中找到 id={task_id} 的任务", []
+
+    query = title.casefold()
+    exact = [row for row in todo_rows if row["title"].strip().casefold() == query]
+    if len(exact) == 1:
+        return exact[0], "", []
+    if len(exact) > 1:
+        return exact[0], "", []
+
+    partial = [
+        row
+        for row in todo_rows
+        if query in row["title"].strip().casefold()
+        or row["title"].strip().casefold() in query
+    ]
+    if len(partial) == 1:
+        return partial[0], "", []
+    if len(partial) > 1:
+        candidates = [{"id": r["id"], "title": r["title"]} for r in partial[:8]]
+        return None, f"匹配到多条包含「{title}」的未完成待办，请指定更精确的标题或 task_id", candidates
+    return None, f"未找到标题匹配「{title}」的未完成待办", []
+
+
+def _demote_other_focus(c: Any, uid: int, keep_id: str = "") -> None:
+    if keep_id:
+        c.execute(
+            """UPDATE tasks SET priority='normal', updated_at=CURRENT_TIMESTAMP
+               WHERE user_id=? AND deleted=0 AND status='todo' AND priority='focus' AND id!=?""",
+            (uid, keep_id),
+        )
+    else:
+        c.execute(
+            """UPDATE tasks SET priority='normal', updated_at=CURRENT_TIMESTAMP
+               WHERE user_id=? AND deleted=0 AND status='todo' AND priority='focus'""",
+            (uid,),
+        )
+
+
+def _exec_list_tasks(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    include_done = bool(args.get("include_done", True))
+    raw_limit = args.get("limit", 20)
+    try:
+        limit = max(1, min(50, int(raw_limit)))
+    except (TypeError, ValueError):
+        limit = 20
+
+    with db() as c:
+        todo_rows = c.execute(
+            """SELECT id, title, status, priority, pomodoro_dots, substeps_json
+               FROM tasks
+               WHERE user_id=? AND deleted=0 AND status='todo'
+               ORDER BY priority='focus' DESC, rowid DESC""",
+            (uid,),
+        ).fetchall()
+        done_rows = c.execute(
+            """SELECT id, title, status, priority, pomodoro_dots, substeps_json
+               FROM tasks
+               WHERE user_id=? AND deleted=0 AND status='done'
+               ORDER BY updated_at DESC, rowid DESC""",
+            (uid,),
+        ).fetchall()
+
+    todos = [_serialize_task(r) for r in todo_rows]
+    dones = [_serialize_task(r) for r in done_rows] if include_done else []
+    combined = (todos + dones)[:limit]
+    return {
+        "tasks": combined,
+        "todo_count": len(todo_rows),
+        "done_count": len(done_rows),
+    }, ""
+
+
+def _exec_add_task(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    raw_title = str(args.get("title") or "").strip()
+    if not raw_title:
+        raise ValueError("title 不能为空")
+    set_focus = bool(args.get("set_focus", False))
+
+    raw_substeps = args.get("substeps")
+    clean_substeps: list[str] = []
+    if raw_substeps is not None:
+        if not isinstance(raw_substeps, list):
+            raise ValueError("substeps 必须是字符串数组")
+        for item in raw_substeps[:3]:
+            s = str(item or "").strip()
+            if s:
+                clean_substeps.append(s[:160])
+
+    try:
+        task_model = Task(
+            id=uuid4().hex,
+            title=raw_title,
+            priority="focus" if set_focus else "normal",
+            status="todo",
+            pomodoro_dots=0,
+            substeps=clean_substeps,
+        )
+    except ValidationError as exc:
+        raise ValueError("任务标题或子步骤格式不合法") from exc
+
+    with db(True) as c:
+        existing_rows = c.execute(
+            """SELECT id, title, status, priority, pomodoro_dots, substeps_json
+               FROM tasks
+               WHERE user_id=? AND deleted=0 AND status='todo'
+               ORDER BY rowid DESC""",
+            (uid,),
+        ).fetchall()
+        for row in existing_rows:
+            if row["title"].strip().casefold() == task_model.title.casefold():
+                existing = _serialize_task(row)
+                if set_focus:
+                    _demote_other_focus(c, uid, existing["id"])
+                    substeps_patch = (
+                        clean_substeps
+                        if clean_substeps and not existing["substeps"]
+                        else None
+                    )
+                    update_task(
+                        c,
+                        uid,
+                        existing["id"],
+                        Changes(priority="focus", substeps=substeps_patch),
+                    )
+                    updated = find_task(c, uid, existing["id"])
+                    return {
+                        "created": False,
+                        "already_exists": True,
+                        "focus_updated": True,
+                        "task": _serialize_task(updated),
+                    }, f"设为焦点待办：{updated['title']}"
+                return {
+                    "created": False,
+                    "already_exists": True,
+                    "focus_updated": False,
+                    "task": existing,
+                }, ""
+
+        if set_focus:
+            _demote_other_focus(c, uid)
+        create_task(c, uid, task_model)
+        created = find_task(c, uid, task_model.id)
+
+    action = (
+        f"新增并绑定焦点：{created['title']}"
+        if set_focus
+        else f"新增待办：{created['title']}"
+    )
+    return {
+        "created": True,
+        "already_exists": False,
+        "task": _serialize_task(created),
+    }, action
+
+
+def _exec_complete_task(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    task_id = str(args.get("task_id") or "").strip()
+    title = str(args.get("title") or "").strip()
+    if not task_id and not title:
+        raise ValueError("请提供 task_id 或 title")
+
+    with db(True) as c:
+        all_rows = [
+            _serialize_task(r)
+            for r in c.execute(
+                """SELECT id, title, status, priority, pomodoro_dots, substeps_json
+                   FROM tasks
+                   WHERE user_id=? AND deleted=0
+                   ORDER BY priority='focus' DESC, rowid DESC""",
+                (uid,),
+            ).fetchall()
+        ]
+        todo_rows = [r for r in all_rows if r["status"] == "todo"]
+        matched, err_msg, candidates = _match_todo_task(todo_rows, task_id, title)
+        if matched is None:
+            done_match = next(
+                (
+                    r
+                    for r in all_rows
+                    if r["status"] == "done"
+                    and (
+                        (task_id and r["id"] == task_id)
+                        or (title and r["title"].strip().casefold() == title.casefold())
+                    )
+                ),
+                None,
+            )
+            if done_match is not None:
+                return {"already_done": True, "task": done_match}, ""
+            return {
+                "_rpc_ok": False,
+                "_rpc_error": err_msg,
+                "candidates": candidates,
+                "todo_tasks": [{"id": r["id"], "title": r["title"]} for r in todo_rows[:10]],
+            }, ""
+
+        update_task(c, uid, matched["id"], Changes(status="done", priority="normal"))
+        updated = task_dict(
+            c.execute(
+                "SELECT * FROM tasks WHERE user_id=? AND id=? AND deleted=0",
+                (uid, matched["id"]),
+            ).fetchone()
+        )
+    return {"completed": True, "task": _serialize_task(updated)}, f"完成待办：{updated['title']}"
+
+
+def _exec_set_focus_task(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    task_id = str(args.get("task_id") or "").strip()
+    title = str(args.get("title") or "").strip()
+    if not task_id and not title:
+        raise ValueError("请提供 task_id 或 title")
+
+    with db(True) as c:
+        all_rows = [
+            _serialize_task(r)
+            for r in c.execute(
+                """SELECT id, title, status, priority, pomodoro_dots, substeps_json
+                   FROM tasks
+                   WHERE user_id=? AND deleted=0
+                   ORDER BY priority='focus' DESC, rowid DESC""",
+                (uid,),
+            ).fetchall()
+        ]
+        todo_rows = [r for r in all_rows if r["status"] == "todo"]
+        matched, err_msg, candidates = _match_todo_task(todo_rows, task_id, title)
+        if matched is None:
+            return {
+                "_rpc_ok": False,
+                "_rpc_error": err_msg,
+                "candidates": candidates,
+                "todo_tasks": [{"id": r["id"], "title": r["title"]} for r in todo_rows[:10]],
+            }, ""
+
+        _demote_other_focus(c, uid, matched["id"])
+        update_task(c, uid, matched["id"], Changes(priority="focus"))
+        updated = _serialize_task(find_task(c, uid, matched["id"]))
+    return {"focused": True, "task": updated}, f"切换焦点待办：{updated['title']}"
+
+
+def execute_capability_sync(
+    uid: int, capability: str, arguments: dict[str, Any]
+) -> tuple[bool, dict[str, Any], str, str]:
+    """Execute one local workbench capability synchronously on SQLite (no AI locks)."""
+    args = arguments if isinstance(arguments, dict) else {}
+    try:
+        if capability == "list_tasks":
+            result, action = _exec_list_tasks(uid, args)
+        elif capability == "add_task":
+            result, action = _exec_add_task(uid, args)
+        elif capability == "complete_task":
+            result, action = _exec_complete_task(uid, args)
+        elif capability == "set_focus_task":
+            result, action = _exec_set_focus_task(uid, args)
+        else:
+            return False, {}, f"未知能力：{capability}", ""
+    except ValueError as exc:
+        return False, {}, str(exc), ""
+
+    if result.get("_rpc_ok") is False:
+        err = str(result.pop("_rpc_error", "操作未完成"))
+        result.pop("_rpc_ok", None)
+        return False, result, err, ""
+    return True, result, "", action
+
+
+class _UserBridge:
+    """Single-user WS device connection bound immutably to one local uid."""
+
+    def __init__(
+        self,
+        manager: "YuiBridgeManager",
+        local_uid: int,
+        yui_user_id: str,
+        *,
+        persistent: bool,
+        core_url: str,
+        core_token: str,
+    ) -> None:
+        self.manager = manager
+        self.local_uid = local_uid
+        self.yui_user_id = yui_user_id
+        self.persistent = persistent
+        self.core_url = core_url
+        self.core_token = core_token
+        self.online = False
+        self.last_used = asyncio.get_running_loop().time()
+        self.registered_event = asyncio.Event()
+        self._stop = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+
+    def start(self) -> None:
+        if self._task is None or self._task.done():
+            self._stop.clear()
+            self._task = asyncio.create_task(
+                self._run_loop(), name=f"yui_bridge:{self.local_uid}:{self.yui_user_id}"
+            )
+
+    def touch(self) -> None:
+        self.last_used = asyncio.get_running_loop().time()
+
+    async def stop(self) -> None:
+        self._stop.set()
+        self.online = False
+        self.registered_event.clear()
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self._task
+        self._task = None
+
+    async def _run_loop(self) -> None:
+        backoff = 1.0
+        while not self._stop.is_set():
+            cfg = settings()
+            url = (cfg.get("YUI_CORE_URL") or self.core_url or "").strip().rstrip("/")
+            token = (cfg.get("YUI_CORE_TOKEN") or self.core_token or "").strip()
+            if not url or not token:
+                self.online = False
+                self.registered_event.clear()
+                if not self.persistent:
+                    break
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(self._stop.wait(), timeout=5.0)
+                continue
+
+            self.core_url = url
+            self.core_token = token
+            ws_url = _build_ws_url(url, self.yui_user_id)
+            connected_ok = False
+            try:
+                async with websockets.connect(
+                    ws_url,
+                    additional_headers={"Authorization": f"Bearer {token}"},
+                    open_timeout=5.0,
+                    close_timeout=2.0,
+                    ping_interval=None,
+                ) as ws:
+                    connected_ok = await self._session_loop(ws)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                _LOGGER.debug("Yui WS bridge user=%s reconnect wait: %s", self.yui_user_id, exc)
+            finally:
+                self.online = False
+                self.registered_event.clear()
+
+            if self._stop.is_set() or not self.persistent:
+                break
+
+            backoff = 1.0 if connected_ok else min(30.0, backoff * 2.0)
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._stop.wait(), timeout=backoff)
+
+    async def _session_loop(self, ws: Any) -> bool:
+        raw_auth = await asyncio.wait_for(ws.recv(), timeout=6.0)
+        auth_msg = json.loads(raw_auth)
+        if not isinstance(auth_msg, dict) or auth_msg.get("type") != "auth_ok":
+            return False
+
+        hb_interval = float(auth_msg.get("heartbeat_interval_sec") or 25.0)
+        keepalive_sec = max(5.0, min(20.0, hb_interval * 0.8))
+
+        await ws.send(
+            json.dumps(
+                {
+                    "type": "register_capabilities",
+                    "device_id": DEVICE_ID,
+                    "device_name": DEVICE_NAME,
+                    "device_type": DEVICE_TYPE,
+                    "platform": PLATFORM,
+                    "capabilities": CAPABILITIES,
+                },
+                ensure_ascii=False,
+            )
+        )
+
+        send_lock = asyncio.Lock()
+
+        async def _send_json(payload: dict[str, Any]) -> None:
+            async with send_lock:
+                await ws.send(json.dumps(payload, ensure_ascii=False))
+
+        while not self._stop.is_set():
+            try:
+                raw = await asyncio.wait_for(ws.recv(), timeout=keepalive_sec)
+            except TimeoutError:
+                await _send_json({"type": "ping"})
+                continue
+
+            try:
+                msg = json.loads(raw)
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(msg, dict):
+                continue
+
+            msg_type = str(msg.get("type") or "").strip()
+            if msg_type == "ping":
+                await _send_json({"type": "pong", "ts": msg.get("ts") or ""})
+            elif msg_type == "pong":
+                continue
+            elif msg_type == "capabilities_registered":
+                self.online = True
+                self.registered_event.set()
+            elif msg_type == "device_invoke":
+                asyncio.create_task(self._handle_device_invoke(msg, _send_json))
+            elif msg_type == "error":
+                _LOGGER.debug(
+                    "Yui WS error frame for user=%s: %s",
+                    self.yui_user_id,
+                    msg.get("error"),
+                )
+
+        return True
+
+    async def _handle_device_invoke(self, msg: dict[str, Any], send_json: Any) -> None:
+        self.touch()
+        payload = msg.get("payload") if isinstance(msg.get("payload"), dict) else {}
+        request_id = str(payload.get("request_id") or "").strip()
+        if not request_id:
+            return
+
+        target_user = str(msg.get("user_id") or "").strip()
+        target_device = str(payload.get("device_id") or "").strip()
+        capability = str(payload.get("capability") or "").strip()
+        arguments = payload.get("arguments")
+
+        if target_user and target_user != self.yui_user_id:
+            await send_json(
+                {
+                    "type": "invoke_result",
+                    "request_id": request_id,
+                    "ok": False,
+                    "result": {},
+                    "error": "跨用户设备调用已拒绝",
+                }
+            )
+            return
+
+        if target_device and target_device != DEVICE_ID:
+            await send_json(
+                {
+                    "type": "invoke_result",
+                    "request_id": request_id,
+                    "ok": False,
+                    "result": {},
+                    "error": f"设备标识不匹配：{target_device}",
+                }
+            )
+            return
+
+        if arguments is not None and not isinstance(arguments, dict):
+            await send_json(
+                {
+                    "type": "invoke_result",
+                    "request_id": request_id,
+                    "ok": False,
+                    "result": {},
+                    "error": "arguments 必须是 JSON 对象",
+                }
+            )
+            return
+
+        ok, result, error, action_label = await asyncio.to_thread(
+            execute_capability_sync,
+            self.local_uid,
+            capability,
+            arguments or {},
+        )
+        if ok and action_label:
+            self.manager.record_action(self.local_uid, action_label)
+
+        with contextlib.suppress(Exception):
+            await send_json(
+                {
+                    "type": "invoke_result",
+                    "request_id": request_id,
+                    "ok": ok,
+                    "result": result,
+                    "error": error,
+                }
+            )
+
+
+class YuiBridgeManager:
+    """Manage owner persistent WS bridge and bounded idle-evicted non-owner bridges."""
+
+    MAX_EPHEMERAL_BRIDGES = 8
+    EPHEMERAL_IDLE_TTL_SEC = 180.0
+
+    def __init__(self) -> None:
+        self._bridges: dict[int, _UserBridge] = {}
+        self._active_turns: dict[int, list[list[str]]] = {}
+        self._reaper_task: asyncio.Task[None] | None = None
+        self._started = False
+
+    async def start(self) -> None:
+        self._started = True
+        cfg = settings()
+        base = str(cfg.get("YUI_CORE_URL") or "").strip().rstrip("/")
+        token = str(cfg.get("YUI_CORE_TOKEN") or "").strip()
+        owner_raw = str(cfg.get("YUI_OWNER_UID") or "").strip()
+        if base and token and owner_raw.isdigit():
+            owner_uid = int(owner_raw)
+            await self._start_or_refresh_bridge(owner_uid, "owner", persistent=True, core_url=base, core_token=token)
+        if self._reaper_task is None or self._reaper_task.done():
+            self._reaper_task = asyncio.create_task(self._reaper_loop(), name="yui_bridge_reaper")
+
+    async def stop(self) -> None:
+        self._started = False
+        if self._reaper_task is not None and not self._reaper_task.done():
+            self._reaper_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self._reaper_task
+        self._reaper_task = None
+        bridges = list(self._bridges.values())
+        self._bridges.clear()
+        for item in bridges:
+            await item.stop()
+        self._active_turns.clear()
+
+    async def _reaper_loop(self) -> None:
+        while self._started:
+            await asyncio.sleep(30.0)
+            now = asyncio.get_running_loop().time()
+            stale_uids = [
+                uid
+                for uid, item in self._bridges.items()
+                if not item.persistent
+                and not self._active_turns.get(uid)
+                and (now - item.last_used) > self.EPHEMERAL_IDLE_TTL_SEC
+            ]
+            for uid in stale_uids:
+                item = self._bridges.pop(uid, None)
+                if item is not None:
+                    await item.stop()
+
+    async def _start_or_refresh_bridge(
+        self,
+        uid: int,
+        yui_user_id: str,
+        *,
+        persistent: bool,
+        core_url: str,
+        core_token: str,
+    ) -> _UserBridge:
+        existing = self._bridges.get(uid)
+        if existing is not None:
+            if (
+                existing.yui_user_id != yui_user_id
+                or existing.persistent != persistent
+                or existing.core_url != core_url
+                or existing.core_token != core_token
+            ):
+                await existing.stop()
+                self._bridges.pop(uid, None)
+            else:
+                existing.touch()
+                existing.start()
+                return existing
+
+        if not persistent:
+            ephemeral = [b for b in self._bridges.values() if not b.persistent]
+            if len(ephemeral) >= self.MAX_EPHEMERAL_BRIDGES:
+                oldest = min(ephemeral, key=lambda b: b.last_used)
+                self._bridges.pop(oldest.local_uid, None)
+                await oldest.stop()
+
+        created = _UserBridge(
+            self,
+            uid,
+            yui_user_id,
+            persistent=persistent,
+            core_url=core_url,
+            core_token=core_token,
+        )
+        self._bridges[uid] = created
+        created.start()
+        return created
+
+    def is_online(self, uid: int) -> bool:
+        item = self._bridges.get(uid)
+        return bool(item and item.online and item.registered_event.is_set())
+
+    async def ensure_user_online(
+        self, uid: int, cfg: dict[str, Any] | None = None, *, wait_sec: float = 1.5
+    ) -> bool:
+        cfg = cfg if cfg is not None else settings()
+        base = str(cfg.get("YUI_CORE_URL") or "").strip().rstrip("/")
+        token = str(cfg.get("YUI_CORE_TOKEN") or "").strip()
+        if not base or not token:
+            return False
+
+        yui_user_id, is_owner = resolve_yui_identity(uid, cfg)
+        item = await self._start_or_refresh_bridge(
+            uid,
+            yui_user_id,
+            persistent=is_owner,
+            core_url=base,
+            core_token=token,
+        )
+        if item.online and item.registered_event.is_set():
+            return True
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(item.registered_event.wait(), timeout=max(0.1, wait_sec))
+        return bool(item.online and item.registered_event.is_set())
+
+    def begin_turn(self, uid: int) -> list[str]:
+        collector: list[str] = []
+        self._active_turns.setdefault(uid, []).append(collector)
+        return collector
+
+    def record_action(self, uid: int, label: str) -> None:
+        clean = (label or "").strip()
+        if not clean:
+            return
+        for collector in self._active_turns.get(uid, ()):
+            collector.append(clean)
+
+    def end_turn(self, uid: int, collector: list[str]) -> list[str]:
+        bucket = self._active_turns.get(uid)
+        if bucket is not None:
+            with contextlib.suppress(ValueError):
+                bucket.remove(collector)
+            if not bucket:
+                self._active_turns.pop(uid, None)
+        return list(collector)
+
+
+bridge = YuiBridgeManager()

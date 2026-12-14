@@ -782,13 +782,20 @@ html.is-ink-transitioning section {
   scrollbar-width: none;
 }
 
-/* 书房对谈手记窗极细滚动条（兼容白天/夜晚双主题） */
-.editorial-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
+/* 书房对谈手记窗极细滚动条（兼容白天/夜晚双主题；Firefox 使用标准属性，避免 Chromium 121+ 屏蔽 ::-webkit-scrollbar-button） */
+@supports (-moz-appearance: none) {
+  .editorial-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
 }
 .editorial-scrollbar::-webkit-scrollbar {
   width: 4px;
+}
+.editorial-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .editorial-scrollbar::-webkit-scrollbar-track {
   background: transparent;

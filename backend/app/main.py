@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import Field, StringConstraints
 
-from . import ai, store
+from . import ai, store, yui_bridge
 from .core import current_user, db, equal, initialize, password_digest, settings, token_for
 from .store import Changes, Identifier, Input, Merge, Offset, Preferences, Session, Task
 
@@ -16,7 +16,11 @@ from .store import Changes, Identifier, Input, Merge, Offset, Preferences, Sessi
 @asynccontextmanager
 async def lifespan(app):
     initialize()
-    yield
+    await yui_bridge.bridge.start()
+    try:
+        yield
+    finally:
+        await yui_bridge.bridge.stop()
 
 
 app = FastAPI(title="Ling Yuan Study", lifespan=lifespan)

@@ -61,8 +61,14 @@ export interface WebChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  metaTag?: '' | 'breakdown' | 'fallback';
+  metaTag?: '' | 'breakdown' | 'fallback' | 'task_updated';
+  taskActions?: string[];
   createdAt: string;
+}
+export interface CloudChatReply {
+  text: string;
+  tasksChanged: boolean;
+  taskActions: string[];
 }
 export interface Passport {
   access_token: string;

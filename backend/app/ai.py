@@ -9,6 +9,7 @@ import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import Field, StringConstraints
 
+from . import yui_bridge
 from .core import current_user, db, local_now, settings
 from .store import Changes, Identifier, Input, Offset, Title, find_task, profile, update_task
 
@@ -317,15 +318,43 @@ async def chat(uid: User, body: Chat):
     if yui_configured:
         limit = int(cfg.get("AI_DAILY_LIMIT_PER_USER", "25"))
         if SLOTS.locked() or not reserve(uid, limit):
-            return {"text": fallback_text, "source": "fallback"}
+            return {
+                "text": fallback_text,
+                "source": "fallback",
+                "tasks_changed": False,
+                "task_actions": [],
+            }
         reserved = True
-        yui_reply = await call_yui_chat(uid, body.prompt, context, cfg)
+        bridge_online = await yui_bridge.bridge.ensure_user_online(uid, cfg)
+        if bridge_online:
+            context["client_scene"] = (
+                f"{context['client_scene']} "
+                "网站工作台设备（device_id='lingyuan-web'）当前在线并已注册任务清单能力"
+                "（list_tasks / add_task / complete_task / set_focus_task）。"
+                "当用户要求查看、新增、完成或绑定焦点待办时，请直接通过 invoke_device_action 工具调用对应能力执行，"
+                "不要声称自己够不到或无法操作工作台接口。"
+            )
+        turn_actions = yui_bridge.bridge.begin_turn(uid)
+        try:
+            yui_reply = await call_yui_chat(uid, body.prompt, context, cfg)
+        finally:
+            recorded_actions = yui_bridge.bridge.end_turn(uid, turn_actions)
         if yui_reply:
+            tasks_changed = bool(recorded_actions)
+            meta_tag = "task_updated" if tasks_changed else ""
             buf = CHAT_HISTORY.setdefault(uid, deque(maxlen=12))
             buf.append({"role": "user", "content": body.prompt})
             buf.append({"role": "assistant", "content": yui_reply})
-            _append_web_chat(uid, [("user", body.prompt, ""), ("assistant", yui_reply, "")])
-            return {"text": yui_reply, "source": "llm"}
+            _append_web_chat(
+                uid,
+                [("user", body.prompt, ""), ("assistant", yui_reply, meta_tag)],
+            )
+            return {
+                "text": yui_reply,
+                "source": "llm",
+                "tasks_changed": tasks_changed,
+                "task_actions": recorded_actions,
+            }
 
     text, source = await generate(
         uid,
@@ -343,7 +372,12 @@ async def chat(uid: User, body: Chat):
         buf.append({"role": "user", "content": body.prompt})
         buf.append({"role": "assistant", "content": text})
         _append_web_chat(uid, [("user", body.prompt, ""), ("assistant", text, "")])
-    return {"text": text, "source": source}
+    return {
+        "text": text,
+        "source": source,
+        "tasks_changed": False,
+        "task_actions": [],
+    }
 
 
 @router.get("/ai/chat/history")
