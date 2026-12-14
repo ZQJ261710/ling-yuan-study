@@ -10,7 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import Field, StringConstraints
 
 from . import yui_bridge
-from .core import current_user, db, local_now, settings
+from .core import current_user, db, is_owner_uid, local_now, settings
 from .store import Changes, Identifier, Input, Offset, Title, find_task, profile, update_task
 
 router = APIRouter()
@@ -48,6 +48,18 @@ SYSTEM_TEMPLATE = """# Role: 零源 (Ling Yuan)
 LOCKS = [asyncio.Lock() for _ in range(64)]
 SLOTS = asyncio.Semaphore(4)
 FIELDS = ("profile_summary", "study_habits", "recent_context")
+VALID_ACTIONS = frozenset({
+    "neutral",
+    "happy",
+    "angry",
+    "tsundere",
+    "sleepy",
+    "shy",
+    "sad",
+    "surprised",
+    "thinking",
+    "sleep",
+})
 # 轻量内存会话缓存：每个账号保留最近 6 轮（12 条消息），重启服务或清空记忆后自动清空
 CHAT_HISTORY: dict[int, deque[dict[str, str]]] = {}
 
@@ -85,16 +97,23 @@ def format_call_name(raw_name: str | None) -> str:
     return name if name else "爸爸"
 
 
-def _append_web_chat(uid: int, entries: list[tuple[str, str, str]]) -> None:
+def _append_web_chat(
+    uid: int, entries: list[tuple[str, str, str] | tuple[str, str, str, str]]
+) -> None:
     if not entries:
         return
     ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with db(True) as c:
-        for role, content, meta_tag in entries:
+        for item in entries:
+            if len(item) == 4:
+                role, content, meta_tag, action = item
+            else:
+                role, content, meta_tag = item
+                action = ""
             c.execute(
-                """INSERT INTO web_chat_messages(user_id, role, content, meta_tag, created_at)
-                   VALUES(?, ?, ?, ?, ?)""",
-                (uid, role, content, meta_tag, ts),
+                """INSERT INTO web_chat_messages(user_id, role, content, meta_tag, action, created_at)
+                   VALUES(?, ?, ?, ?, ?, ?)""",
+                (uid, role, content, meta_tag, action, ts),
             )
         c.execute(
             """DELETE FROM web_chat_messages
@@ -138,8 +157,7 @@ def reserve(uid, limit):
 
 
 def _yui_user_id(uid: int, cfg: dict) -> str:
-    owner_raw = (cfg.get("YUI_OWNER_UID") or "").strip()
-    if owner_raw.isdigit() and int(owner_raw) == uid:
+    if is_owner_uid(uid, cfg):
         return "owner"
     return f"study_{uid}"
 
@@ -157,7 +175,22 @@ def _chat_timeout_seconds(cfg: dict) -> float:
     return min(60.0, max(0.05, chat_timeout))
 
 
-async def call_yui_chat(uid: int, prompt: str, context: dict, cfg: dict) -> str | None:
+def _extract_emotion_snapshot(raw: object) -> dict | None:
+    if not isinstance(raw, dict):
+        return None
+    snapshot: dict = {}
+    if raw.get("emotion_label"):
+        snapshot["emotion_label"] = str(raw["emotion_label"])
+    if raw.get("energy_label"):
+        snapshot["energy_label"] = str(raw["energy_label"])
+    for key in ("energy", "mood_score"):
+        val = raw.get(key)
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            snapshot[key] = round(float(val), 1)
+    return snapshot or None
+
+
+async def call_yui_chat(uid: int, prompt: str, context: dict, cfg: dict) -> dict | None:
     base = (cfg.get("YUI_CORE_URL") or "").strip().rstrip("/")
     token = (cfg.get("YUI_CORE_TOKEN") or "").strip()
     if not base or not token:
@@ -182,7 +215,13 @@ async def call_yui_chat(uid: int, prompt: str, context: dict, cfg: dict) -> str 
         if isinstance(data, dict) and data.get("ok") is True:
             reply = str(data.get("reply") or "").strip()
             if 0 < len(reply) <= 2000:
-                return reply
+                raw_action = str(data.get("action") or "neutral").strip().lower()
+                action = raw_action if raw_action in VALID_ACTIONS else "neutral"
+                return {
+                    "reply": reply,
+                    "action": action,
+                    "emotion": _extract_emotion_snapshot(data.get("emotion")),
+                }
     except (httpx.HTTPError, httpx.InvalidURL, TimeoutError, ValueError, TypeError, AttributeError,
             KeyError, OSError):
         pass
@@ -321,39 +360,54 @@ async def chat(uid: User, body: Chat):
             return {
                 "text": fallback_text,
                 "source": "fallback",
+                "action": "neutral",
+                "emotion": None,
                 "tasks_changed": False,
                 "task_actions": [],
+                "client_commands": [],
+                "ui_actions": [],
             }
         reserved = True
         bridge_online = await yui_bridge.bridge.ensure_user_online(uid, cfg)
         if bridge_online:
             context["client_scene"] = (
                 f"{context['client_scene']} "
-                "网站工作台设备（device_id='lingyuan-web'）当前在线并已注册任务清单能力"
-                "（list_tasks / add_task / complete_task / set_focus_task）。"
-                "当用户要求查看、新增、完成或绑定焦点待办时，请直接通过 invoke_device_action 工具调用对应能力执行，"
-                "不要声称自己够不到或无法操作工作台接口。"
+                "yuankong.eu 学习工作台与番茄钟设备（device_id='lingyuan-web'）当前在线并已注册专属能力"
+                "（list_tasks / add_task / complete_task / set_focus_task / control_pomodoro / set_atmosphere）。"
+                "当用户明确要求查看、新增、完成、绑定焦点待办，或调节网页番茄钟、光影（午后/余晖/台灯）与白噪音（静音/细雨/微风）时，"
+                "请直接通过 invoke_device_action 调用对应能力；若匹配到多条相似待办或拿不准用户是否指网页功能，先反问确认再操作。"
             )
-        turn_actions = yui_bridge.bridge.begin_turn(uid)
+        turn_buf = yui_bridge.bridge.begin_turn(uid)
         try:
-            yui_reply = await call_yui_chat(uid, body.prompt, context, cfg)
+            yui_result = await call_yui_chat(uid, body.prompt, context, cfg)
         finally:
-            recorded_actions = yui_bridge.bridge.end_turn(uid, turn_actions)
-        if yui_reply:
-            tasks_changed = bool(recorded_actions)
-            meta_tag = "task_updated" if tasks_changed else ""
+            recorded = yui_bridge.bridge.end_turn(uid, turn_buf)
+        if yui_result:
+            yui_reply = yui_result["reply"]
+            action = yui_result["action"]
+            emotion = yui_result["emotion"]
+            tasks_changed = bool(recorded.task_actions)
+            meta_tag = (
+                "task_updated"
+                if tasks_changed
+                else ("ui_synced" if recorded.client_commands else "")
+            )
             buf = CHAT_HISTORY.setdefault(uid, deque(maxlen=12))
             buf.append({"role": "user", "content": body.prompt})
             buf.append({"role": "assistant", "content": yui_reply})
             _append_web_chat(
                 uid,
-                [("user", body.prompt, ""), ("assistant", yui_reply, meta_tag)],
+                [("user", body.prompt, "", ""), ("assistant", yui_reply, meta_tag, action)],
             )
             return {
                 "text": yui_reply,
                 "source": "llm",
+                "action": action,
+                "emotion": emotion,
                 "tasks_changed": tasks_changed,
-                "task_actions": recorded_actions,
+                "task_actions": recorded.task_actions,
+                "client_commands": recorded.client_commands,
+                "ui_actions": recorded.ui_actions,
             }
 
     text, source = await generate(
@@ -371,12 +425,19 @@ async def chat(uid: User, body: Chat):
         buf = CHAT_HISTORY.setdefault(uid, deque(maxlen=12))
         buf.append({"role": "user", "content": body.prompt})
         buf.append({"role": "assistant", "content": text})
-        _append_web_chat(uid, [("user", body.prompt, ""), ("assistant", text, "")])
+        _append_web_chat(
+            uid,
+            [("user", body.prompt, "", ""), ("assistant", text, "", "neutral")],
+        )
     return {
         "text": text,
         "source": source,
+        "action": "neutral",
+        "emotion": None,
         "tasks_changed": False,
         "task_actions": [],
+        "client_commands": [],
+        "ui_actions": [],
     }
 
 
@@ -384,7 +445,7 @@ async def chat(uid: User, body: Chat):
 async def chat_history(uid: User, limit: Annotated[int, Query(ge=1, le=100)] = 40):
     with db() as c:
         rows = c.execute(
-            """SELECT id, role, content, meta_tag, created_at
+            """SELECT id, role, content, meta_tag, action, created_at
                FROM web_chat_messages
                WHERE user_id=?
                ORDER BY id DESC LIMIT ?""",

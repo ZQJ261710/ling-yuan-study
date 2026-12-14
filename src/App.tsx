@@ -1,6 +1,12 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStudyCloud } from './hooks/useStudyCloud';
-import { recordId, type Preferences } from './utils/studyCloud';
+import {
+  recordId,
+  type ClientCommand,
+  type EmotionSnapshot,
+  type Preferences,
+} from './utils/studyCloud';
+import type { LingyuanAction } from './utils/emotionPresentation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   COMPANION_SECTIONS,
@@ -35,6 +41,7 @@ import {
   playBreakCompleteChime,
   playFocusCompleteChime,
   setAmbientSound,
+  setAmbientSoundChecked,
 } from './utils/studyAudio';
 import {
   runInkSpreadTransition,
@@ -165,6 +172,8 @@ export default function App() {
   const [linkedSoundType, setLinkedSoundType] = useState<Exclude<AmbientSoundKey, 'mute'>>('rain');
   const [notifyEnabled, setNotifyEnabled] = useState<boolean>(false);
   const [focusWhisper, setFocusWhisper] = useState<string>(POMODORO_WHISPERS.idle);
+  const [lingyuanAction, setLingyuanAction] = useState<LingyuanAction>('neutral');
+  const [lingyuanEmotion, setLingyuanEmotion] = useState<EmotionSnapshot | null>(null);
   const secondsRef = useRef(secondsLeft);
   secondsRef.current = secondsLeft;
   const previousAccount = useRef(account);
@@ -185,6 +194,8 @@ export default function App() {
     if (!timerMetaRef.current.timerRunning || leavingAccount) setFocusWhisper(POMODORO_WHISPERS.idle);
     if (leavingAccount) {
       const initTime = getInitialTimeOfDay();
+      setLingyuanAction('neutral');
+      setLingyuanEmotion(null);
       setTimerRunning(false);
       setScheme('25-5');
       setPhase('focus');
@@ -975,11 +986,117 @@ export default function App() {
     setLastNoteReceipt(newNote);
   }, []);
 
+  const applyClientCommands = useCallback(
+    async (commands: ClientCommand[]): Promise<string[]> => {
+      const extraNotes: string[] = [];
+      let localScheme = stateRef.current.scheme;
+      let localPhase = stateRef.current.phase;
+
+      for (const cmd of commands) {
+        if (cmd.type === 'set_atmosphere') {
+          if (cmd.theme) {
+            const nextTheme: TimeOfDay =
+              cmd.theme === 'afternoon' ? 'day' : cmd.theme === 'lamp' ? 'night' : 'dusk';
+            handleChangeTime(nextTheme);
+          }
+          if (cmd.ambient) {
+            const nextSound: AmbientSoundKey =
+              cmd.ambient === 'rain' ? 'rain' : cmd.ambient === 'wind' ? 'breeze' : 'mute';
+            const ok = await setAmbientSoundChecked(nextSound);
+            if (nextSound === 'mute' || ok) {
+              setAmbientSoundState(nextSound);
+              prefer({ sound: nextSound });
+            } else {
+              setAmbientSoundState('mute');
+              extraNotes.push('点一下顶栏环境即可开启声音');
+            }
+          }
+          continue;
+        }
+
+        if (cmd.type === 'control_pomodoro') {
+          if (cmd.action === 'switch_scheme' && cmd.scheme) {
+            const nextScheme: PomodoroSchemeKey = cmd.scheme === '50/10' ? '50-10' : '25-5';
+            localScheme = nextScheme;
+            localPhase = 'focus';
+            setTimerRunning(false);
+            setScheme(nextScheme);
+            prefer({ scheme: nextScheme });
+            setPhase('focus');
+            setCycleCompleted(0);
+            const nextSecs = getPhaseSeconds(nextScheme, 'focus');
+            secondsRef.current = nextSecs;
+            setSecondsLeft(nextSecs);
+            setFocusWhisper(POMODORO_WHISPERS.idle);
+            if (stateRef.current.audioLinked) handleChangeSound('mute');
+          } else if (cmd.action === 'start') {
+            const cfg = POMODORO_SCHEMES[localScheme];
+            if (localPhase === 'focus') {
+              if (secondsRef.current === getPhaseSeconds(localScheme, 'focus')) {
+                sessionStartTimeRef.current = new Date();
+              }
+              setFocusWhisper(POMODORO_WHISPERS.focusing);
+              if (stateRef.current.audioLinked) {
+                handleChangeSound(stateRef.current.linkedSoundType);
+              }
+            } else if (localPhase === 'longBreak') {
+              setFocusWhisper(POMODORO_WHISPERS.longBreak(cfg.longBreakMinutes));
+            } else {
+              setFocusWhisper(POMODORO_WHISPERS.shortBreak(cfg.shortBreakMinutes));
+            }
+            setTimerRunning(true);
+          } else if (cmd.action === 'pause') {
+            setFocusWhisper(POMODORO_WHISPERS.paused);
+            if (stateRef.current.audioLinked) handleChangeSound('mute');
+            setTimerRunning(false);
+          } else if (cmd.action === 'reset') {
+            const nextSecs = getPhaseSeconds(localScheme, localPhase);
+            secondsRef.current = nextSecs;
+            setSecondsLeft(nextSecs);
+            setTimerRunning(false);
+            setFocusWhisper(POMODORO_WHISPERS.idle);
+            if (stateRef.current.audioLinked) handleChangeSound('mute');
+          } else if (cmd.action === 'start_break') {
+            const cfg = POMODORO_SCHEMES[localScheme];
+            if (localPhase === 'focus') {
+              const enteringLong = stateRef.current.cycleCompleted >= cfg.cyclesPerLongBreak - 1;
+              localPhase = enteringLong ? 'longBreak' : 'shortBreak';
+              const breakSecs = getPhaseSeconds(localScheme, localPhase);
+              secondsRef.current = breakSecs;
+              setPhase(localPhase);
+              setSecondsLeft(breakSecs);
+              setFocusWhisper(
+                enteringLong
+                  ? POMODORO_WHISPERS.longBreak(cfg.longBreakMinutes)
+                  : POMODORO_WHISPERS.shortBreak(cfg.shortBreakMinutes)
+              );
+              if (stateRef.current.audioLinked) handleChangeSound('mute');
+            }
+            setTimerRunning(true);
+          } else if (cmd.action === 'toggle_immersive') {
+            const enabled = cmd.enabled !== false;
+            if (enabled) setImmersiveMounted(true);
+            setImmersiveOpen(enabled);
+          }
+        }
+      }
+      return extraNotes;
+    },
+    [handleChangeSound, handleChangeTime, prefer]
+  );
+
   const handleCloudChat = useCallback(
     async (prompt: string) => {
       const result = await cloud.chat(prompt);
+      if (!result) return result;
+
+      setLingyuanAction(result.action);
+      if (result.emotion) {
+        setLingyuanEmotion(result.emotion);
+      }
+
       if (
-        result?.tasksChanged &&
+        result.tasksChanged &&
         result.taskActions.some(
           (a) =>
             a.includes('绑定焦点') ||
@@ -990,9 +1107,22 @@ export default function App() {
       ) {
         setActiveTaskId(null);
       }
+
+      const extraNotes = result.clientCommands.length
+        ? await applyClientCommands(result.clientCommands)
+        : [];
+      if (extraNotes.length > 0) {
+        const filteredUi = result.uiActions.filter(
+          (lbl) => !lbl.includes('白噪音')
+        );
+        return {
+          ...result,
+          uiActions: [...filteredUi, ...extraNotes],
+        };
+      }
       return result;
     },
-    [cloud.chat]
+    [cloud.chat, applyClientCommands]
   );
 
   const totalPhaseSeconds = getPhaseSeconds(scheme, phase);
@@ -1128,6 +1258,8 @@ export default function App() {
                 <FocusStageHero
                   key={account?.user.id ?? 'guest'}
                   cloud={cloud}
+                  lingyuanAction={lingyuanAction}
+                  lingyuanEmotion={lingyuanEmotion}
                   timeOfDay={timeOfDay}
                   pureMode={pureMode}
                   scheme={scheme}
@@ -1177,6 +1309,7 @@ export default function App() {
                   onChat={account ? handleCloudChat : undefined}
                   onLoadChatHistory={account ? cloud.loadChatHistory : undefined}
                   onClearChatHistory={account ? cloud.clearChatHistory : undefined}
+                  onSyncLatestAction={setLingyuanAction}
                   tasks={tasks}
                   activeTaskId={activeTask?.id ?? null}
                   scheme={scheme}

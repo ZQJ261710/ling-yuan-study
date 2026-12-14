@@ -6,7 +6,7 @@ from uuid import uuid4
 from fastapi import HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
-from .core import local_now
+from .core import is_owner_uid, local_now
 
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=128, pattern=r"^[a-zA-Z0-9_.:-]+$")]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
@@ -70,6 +70,7 @@ def profile(c, uid):
     row = dict(c.execute("SELECT id,username,nickname,preferences_json,created_at FROM users WHERE id=?",
                          (uid,)).fetchone())
     row["preferences"] = json.loads(row.pop("preferences_json"))
+    row["is_owner"] = is_owner_uid(uid)
     return row
 
 

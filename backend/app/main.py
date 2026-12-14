@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import Field, StringConstraints
 
-from . import ai, store, yui_bridge
+from . import ai, owner_kernel, store, yui_bridge
 from .core import current_user, db, equal, initialize, password_digest, settings, token_for
 from .store import Changes, Identifier, Input, Merge, Offset, Preferences, Session, Task
 
@@ -32,6 +32,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(ai.router, prefix="/api")
+app.include_router(owner_kernel.router, prefix="/api")
 User = Annotated[int, Depends(current_user)]
 
 

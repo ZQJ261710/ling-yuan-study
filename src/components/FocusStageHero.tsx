@@ -14,6 +14,8 @@ import {
   type TimeOfDay,
 } from '../data/lingyuanData';
 import { useSpatialParallax } from '../hooks/useSpatialParallax';
+import { getEmotionPresentation, normalizeLingyuanAction, type LingyuanAction } from '../utils/emotionPresentation';
+import type { EmotionSnapshot } from '../utils/studyCloud';
 import { CheckHairline, CropCornerMarks, GearHairline } from './HairlineDecor';
 import HeroKomorebiLayer from './HeroKomorebiLayer';
 
@@ -51,6 +53,8 @@ export interface PomodoroControllerProps {
 
 interface FocusStageHeroProps extends PomodoroControllerProps {
   cloud: import('../hooks/useStudyCloud').StudyCloud;
+  lingyuanAction?: LingyuanAction;
+  lingyuanEmotion?: EmotionSnapshot | null;
   timeOfDay: TimeOfDay;
   pureMode: boolean;
   onTogglePureMode: () => void;
@@ -67,6 +71,8 @@ const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
  */
 export default function FocusStageHero({
   cloud,
+  lingyuanAction = 'neutral',
+  lingyuanEmotion = null,
   timeOfDay,
   pureMode,
   scheme,
@@ -776,27 +782,63 @@ export default function FocusStageHero({
             </motion.div>
 
             {/* STEP 04 · 零源伴学提示引用槽 */}
-            <motion.div
-              data-hero-block="focus-quote"
-              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.6, delay: 0.28, ease: EASE_OUT_EXPO }}
-              className="border-l-2 py-1 pl-4"
-              style={{ borderColor: isNight ? '#8CB2F5' : '#1B3578' }}
-            >
-              <AnimatePresence mode="wait">
-                <motion.p
-                  key={whisper}
-                  initial={{ opacity: 0, y: 4 }}
+            {(() => {
+              const normalizedAction = normalizeLingyuanAction(lingyuanAction);
+              const emotionUi = getEmotionPresentation(normalizedAction);
+              const quoteBorder =
+                normalizedAction === 'neutral'
+                  ? (isNight ? '#8CB2F5' : '#1B3578')
+                  : emotionUi.accentColor;
+              const statusTag =
+                normalizedAction !== 'neutral' && emotionUi.zhLabel
+                  ? emotionUi.zhLabel
+                  : lingyuanEmotion?.emotion_label || '';
+              return (
+                <motion.div
+                  data-hero-block="focus-quote"
+                  initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.24 }}
-                  className="text-pretty font-mincho text-[13.5px] leading-7 tracking-[0.06em] text-ink-secondary sm:text-[14px]"
+                  transition={{ duration: reducedMotion ? 0 : 0.6, delay: 0.28, ease: EASE_OUT_EXPO }}
+                  className="border-l-2 py-1 pl-4 transition-colors duration-300"
+                  style={{ borderColor: quoteBorder }}
                 >
-                  “{whisper}”
-                </motion.p>
-              </AnimatePresence>
-            </motion.div>
+                  {(statusTag || typeof lingyuanEmotion?.energy === 'number') && (
+                    <div
+                      data-focus-emotion-cue={normalizedAction}
+                      className="mb-1.5 flex items-center gap-2 font-mono text-[10.5px] tracking-[0.14em] text-ink-muted"
+                    >
+                      <svg viewBox="0 0 18 16" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+                        <path
+                          d={emotionUi.ahogePath}
+                          fill="none"
+                          stroke={quoteBorder}
+                          strokeWidth="1.35"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <span>
+                        零源{statusTag ? ` · ${statusTag}` : ''}
+                        {typeof lingyuanEmotion?.energy === 'number'
+                          ? ` · 精力 ${Math.round(lingyuanEmotion.energy)}`
+                          : ''}
+                      </span>
+                    </div>
+                  )}
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={whisper}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.24 }}
+                      className="text-pretty font-mincho text-[13.5px] leading-7 tracking-[0.06em] text-ink-secondary sm:text-[14px]"
+                    >
+                      “{whisper}”
+                    </motion.p>
+                  </AnimatePresence>
+                </motion.div>
+              );
+            })()}
           </div>
 
           {/* 右 52%：博物馆级无酸卡纸装裱 plate-study.png + 裁切十字 + 错位深钴蓝展签 + 3 层 rAF 视差 */}

@@ -2,6 +2,7 @@ import {
   getTodayDateKey, INITIAL_DESK_TASKS, type AmbientSoundKey, type DeskTask,
   type FocusDailyStats, type FocusLedgerEntry, type PomodoroSchemeKey, type TimeOfDay,
 } from '../data/lingyuanData';
+import type { LingyuanAction } from './emotionPresentation';
 
 export const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/+$/, '') ?? '';
 export const authKey = 'lingyuan_passport_v1:' + apiBase;
@@ -57,22 +58,140 @@ export interface Preferences {
   linked_sound?: Exclude<AmbientSoundKey, 'mute'>;
 }
 export interface Memory { profile_summary: string; study_habits: string; recent_context: string }
+export interface EmotionSnapshot {
+  emotion_label?: string;
+  energy_label?: string;
+  energy?: number;
+  mood_score?: number;
+}
+export type ClientCommand =
+  | {
+      type: 'control_pomodoro';
+      action: 'start' | 'pause' | 'reset' | 'start_break' | 'switch_scheme' | 'toggle_immersive';
+      scheme?: '25/5' | '50/10';
+      enabled?: boolean;
+    }
+  | {
+      type: 'set_atmosphere';
+      theme?: 'afternoon' | 'dusk' | 'lamp';
+      ambient?: 'mute' | 'rain' | 'wind';
+    };
 export interface WebChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  metaTag?: '' | 'breakdown' | 'fallback' | 'task_updated';
+  metaTag?: '' | 'breakdown' | 'fallback' | 'task_updated' | 'ui_synced';
+  action?: LingyuanAction;
   taskActions?: string[];
+  uiActions?: string[];
   createdAt: string;
 }
 export interface CloudChatReply {
   text: string;
+  action: LingyuanAction;
+  emotion: EmotionSnapshot | null;
   tasksChanged: boolean;
   taskActions: string[];
+  clientCommands: ClientCommand[];
+  uiActions: string[];
+}
+export interface OwnerKernelOverview {
+  ok: boolean;
+  health: {
+    ok: boolean;
+    service?: string;
+    version?: string;
+    ready?: boolean;
+    timezone?: string;
+    online_ws?: number;
+    plugins_loaded?: string[];
+    plugins_failed?: Record<string, string>;
+    pending_tasks?: number;
+  };
+  state: {
+    persona?: OwnerPersona;
+    emotion?: {
+      energy?: number;
+      mood_score?: number;
+      affection?: number;
+      loneliness?: number;
+      annoyance?: number;
+      energy_label?: string;
+      emotion_label?: string;
+      last_reason?: string;
+      updated_at?: string;
+    };
+    habitat?: {
+      room_name?: string;
+      atmosphere?: string;
+      day_period?: string;
+      time_label?: string;
+      sensation_line?: string;
+      online_ws_devices?: number;
+    };
+    plugins?: {
+      loaded?: string[];
+      failed?: Record<string, string>;
+      skipped?: string[];
+    };
+    background_circuit_breaker?: {
+      date?: string;
+      daily_limit?: number;
+      used_today?: number;
+      remaining?: number;
+      tripped?: boolean;
+    };
+  };
+  usage_day?: OwnerKernelUsage | null;
+  usage_all?: OwnerKernelUsage | null;
+}
+export interface OwnerKernelUsage {
+  scope?: string;
+  requests?: number;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  cached_tokens?: number;
+  total_tokens?: number;
+  background_requests?: number;
+  cache_hit_rate?: number;
+  estimated_cost?: number;
+  estimated_cost_cny?: number;
+  estimated_cost_usd?: number;
+  currency?: string;
+  monthly_budget?: number;
+  budget_percent?: number;
+  background_circuit_breaker?: {
+    date?: string;
+    daily_limit?: number;
+    used_today?: number;
+    remaining?: number;
+    tripped?: boolean;
+  };
+}
+export interface OwnerPersona {
+  id: string;
+  name: string;
+  description: string;
+  system_prompt: string;
+  life_profile: string;
+  existence_mode: 'digital_ai' | 'human_companion' | string;
+}
+export interface OwnerMemoryItem {
+  id: number;
+  content: string;
+  category: 'preference' | 'event' | 'promise' | 'relationship' | 'fact' | string;
+  category_label?: string;
+  keywords: string;
+  keywords_list?: string[];
+  importance: number;
+  status: 'active' | 'pinned' | 'archived' | string;
+  vitality?: number;
+  created_at?: string;
+  updated_at?: string;
 }
 export interface Passport {
   access_token: string;
-  user: { id: number; username: string; nickname: string; preferences: Preferences };
+  user: { id: number; username: string; nickname: string; is_owner?: boolean; preferences: Preferences };
 }
 interface CloudTask {
   id: string; title: string; status: 'done' | 'todo'; priority: DeskTask['priority'];

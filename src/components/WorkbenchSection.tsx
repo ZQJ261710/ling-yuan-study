@@ -8,6 +8,8 @@ import {
   type PomodoroSchemeKey,
 } from '../data/lingyuanData';
 import { recordId, type CloudChatReply, type WebChatMessage } from '../utils/studyCloud';
+import { getEmotionPresentation, normalizeLingyuanAction, type LingyuanAction } from '../utils/emotionPresentation';
+import { primeStudyAudio } from '../utils/studyAudio';
 import ChatMarkdown, { renderInlineMarkdown } from './ChatMarkdown';
 import EditorialSectionHeader from './EditorialSectionHeader';
 import { CheckHairline, CloseHairline, CopyHairline } from './HairlineDecor';
@@ -20,6 +22,7 @@ interface WorkbenchSectionProps {
   onChat?: (prompt: string) => Promise<CloudChatReply | undefined>;
   onLoadChatHistory?: (limit?: number) => Promise<WebChatMessage[] | null>;
   onClearChatHistory?: () => Promise<boolean>;
+  onSyncLatestAction?: (action: LingyuanAction) => void;
   tasks: DeskTask[];
   activeTaskId: string | null;
   scheme: PomodoroSchemeKey;
@@ -107,6 +110,7 @@ function parseBreakdownContent(content: string): { lead: string; steps: string[]
 function metaTagLabel(metaTag?: WebChatMessage['metaTag']): string {
   if (metaTag === 'breakdown') return '任务拆解';
   if (metaTag === 'task_updated') return '已同步待办';
+  if (metaTag === 'ui_synced') return '已同步书房';
   if (metaTag === 'fallback') return '本地回退';
   return '';
 }
@@ -123,6 +127,7 @@ export default function WorkbenchSection({
   onChat,
   onLoadChatHistory,
   onClearChatHistory,
+  onSyncLatestAction,
   tasks,
   activeTaskId,
   scheme,
@@ -173,6 +178,10 @@ export default function WorkbenchSection({
       setMessages(remote);
       writeLocalChat(chatStorageKey, remote);
       scrollChatToBottom(false);
+      const lastAssistant = [...remote].reverse().find((m) => m.role === 'assistant');
+      if (lastAssistant?.action && onSyncLatestAction) {
+        onSyncLatestAction(lastAssistant.action);
+      }
     });
     return () => {
       cancelled = true;
@@ -261,13 +270,20 @@ export default function WorkbenchSection({
     try {
       const cloudReply = await onChat?.(cleaned);
       if (cloudReply) {
+        const metaTag: WebChatMessage['metaTag'] = cloudReply.tasksChanged
+          ? 'task_updated'
+          : cloudReply.uiActions.length > 0
+            ? 'ui_synced'
+            : '';
         appendMessages([
           {
             id: `a-${recordId()}`,
             role: 'assistant',
             content: cloudReply.text,
-            metaTag: cloudReply.tasksChanged ? 'task_updated' : '',
+            metaTag,
+            action: cloudReply.action,
             taskActions: cloudReply.taskActions,
+            uiActions: cloudReply.uiActions,
             createdAt: new Date().toISOString(),
           },
         ]);
@@ -583,27 +599,38 @@ export default function WorkbenchSection({
                 const tagLabel = metaTagLabel(msg.metaTag);
                 const parsedBreakdown =
                   msg.metaTag === 'breakdown' ? parseBreakdownContent(msg.content) : null;
-                const accentBorder =
+                const actionKey = msg.action ? normalizeLingyuanAction(msg.action) : 'neutral';
+                const emotionInfo = getEmotionPresentation(actionKey);
+                const showEmotionLabel = actionKey !== 'neutral' && Boolean(emotionInfo.zhLabel);
+                const borderColorStyle =
                   msg.metaTag === 'breakdown'
-                    ? 'border-nebula'
+                    ? { borderColor: 'var(--accent-violet)' }
                     : msg.metaTag === 'fallback'
-                      ? 'border-hairline-strong'
-                      : 'border-cobalt';
+                      ? { borderColor: 'var(--line-strong)' }
+                      : { borderColor: emotionInfo.accentColor };
+                const syncItems = [...(msg.taskActions ?? []), ...(msg.uiActions ?? [])];
 
                 return (
                   <article
                     key={msg.id}
                     data-chat-role="assistant"
-                    className={`border-l-2 py-0.5 pl-3.5 ${accentBorder}`}
+                    data-chat-action={actionKey}
+                    style={borderColorStyle}
+                    className="border-l-2 py-0.5 pl-3.5"
                   >
                     <div
                       data-chat-header="assistant"
                       className="flex items-baseline justify-between gap-2"
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mincho text-xs font-medium tracking-[0.18em] text-ink">
                           零源
                         </span>
+                        {showEmotionLabel && (
+                          <span className="font-mincho text-[11px] tracking-[0.08em] text-ink-muted">
+                            · {emotionInfo.zhLabel}
+                          </span>
+                        )}
                         {tagLabel && (
                           <>
                             <span aria-hidden="true" className="text-ink-faint">
@@ -644,9 +671,9 @@ export default function WorkbenchSection({
                       <ChatMarkdown content={msg.content} className="mt-1.5" />
                     )}
 
-                    {msg.taskActions && msg.taskActions.length > 0 && (
+                    {syncItems.length > 0 && (
                       <p className="mt-2 border-t border-hairline pt-1.5 font-mono text-[10px] tracking-[0.12em] text-cobalt">
-                        已同步 · {msg.taskActions.join(' / ')}
+                        已同步 · {syncItems.join(' · ')}
                       </p>
                     )}
                   </article>
@@ -667,6 +694,7 @@ export default function WorkbenchSection({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                primeStudyAudio();
                 void handleAskWorkbench(question);
               }}
               className="flex items-end gap-3 border-t border-hairline bg-paper-card px-4 py-3"

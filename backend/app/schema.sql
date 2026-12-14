@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS web_chat_messages (
  role TEXT NOT NULL CHECK(role IN ('user','assistant')),
  content TEXT NOT NULL,
  meta_tag TEXT NOT NULL DEFAULT '',
+ action TEXT NOT NULL DEFAULT '',
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS web_chat_by_user ON web_chat_messages(user_id, id DESC);

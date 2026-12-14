@@ -3,9 +3,11 @@ import { getTodayDateKey, type DeskTask, type FocusLedgerEntry } from '../data/l
 import {
   api, apiBase, authKey, cacheKey, changeTasks, CloudError, emptyPending, emptySpace, emptyStats,
   fromSnapshot, guestSpace, importGuest, offset, read, rolloverGuest, saveGuest, toSession, write,
-  type CloudChatReply, type Memory, type Passport, type Preferences, type Snapshot,
-  type WebChatMessage, type Workspace,
+  type ClientCommand, type CloudChatReply, type EmotionSnapshot, type Memory,
+  type OwnerKernelOverview, type OwnerMemoryItem, type OwnerPersona, type Passport,
+  type Preferences, type Snapshot, type WebChatMessage, type Workspace,
 } from '../utils/studyCloud';
+import { normalizeLingyuanAction } from '../utils/emotionPresentation';
 
 const mergePath = () => '/sync/merge?tz_offset=' + offset();
 const offline = '已保存在本机，连接恢复后会继续同步。';
@@ -106,6 +108,15 @@ export function useStudyCloud(scholar: boolean) {
             { ...before.pending, guest: false, today_only: true });
           if (owner.current !== auth) return false;
           if (before.pending !== current.current.pending) continue;
+          const nextAuth: Passport = { ...auth, user: result.user };
+          if (
+            auth.user.is_owner !== result.user.is_owner ||
+            auth.user.nickname !== result.user.nickname
+          ) {
+            owner.current = nextAuth;
+            setAccount(nextAuth);
+            write(authKey, nextAuth);
+          }
           save({ ...fromSnapshot(result), feedback: current.current.feedback });
           setOnline(true);
           setMessage(old => old === offline ? '已同步。' : old);
@@ -288,21 +299,33 @@ export function useStudyCloud(scholar: boolean) {
       const reply = await api<{
         text: string;
         source: 'llm' | 'fallback';
+        action?: string;
+        emotion?: EmotionSnapshot | null;
         tasks_changed?: boolean;
         task_actions?: string[];
+        client_commands?: ClientCommand[];
+        ui_actions?: string[];
       }>('/ai/chat', auth.access_token, { prompt });
       if (owner.current === auth && reply.source === 'llm' && typeof reply.text === 'string') {
         const tasksChanged = !!reply.tasks_changed;
         const taskActions = Array.isArray(reply.task_actions)
           ? reply.task_actions.filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
           : [];
+        const clientCommands = Array.isArray(reply.client_commands) ? reply.client_commands : [];
+        const uiActions = Array.isArray(reply.ui_actions)
+          ? reply.ui_actions.filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
+          : [];
         if (tasksChanged) {
           await flush();
         }
         return {
           text: reply.text.trim(),
+          action: normalizeLingyuanAction(reply.action),
+          emotion: reply.emotion && typeof reply.emotion === 'object' ? reply.emotion : null,
           tasksChanged,
           taskActions,
+          clientCommands,
+          uiActions,
         };
       }
     } catch (error) {
@@ -320,6 +343,7 @@ export function useStudyCloud(scholar: boolean) {
           role: 'user' | 'assistant';
           content: string;
           meta_tag?: string;
+          action?: string;
           created_at: string;
         }>;
       }>(`/ai/chat/history?limit=${limit}`, auth.access_token);
@@ -329,9 +353,13 @@ export function useStudyCloud(scholar: boolean) {
         role: m.role === 'user' ? 'user' : 'assistant',
         content: m.content,
         metaTag:
-          m.meta_tag === 'breakdown' || m.meta_tag === 'fallback' || m.meta_tag === 'task_updated'
+          m.meta_tag === 'breakdown' ||
+          m.meta_tag === 'fallback' ||
+          m.meta_tag === 'task_updated' ||
+          m.meta_tag === 'ui_synced'
             ? m.meta_tag
             : '',
+        action: m.role === 'assistant' ? normalizeLingyuanAction(m.action) : undefined,
         createdAt: m.created_at,
       }));
     } catch (error) {
@@ -352,6 +380,84 @@ export function useStudyCloud(scholar: boolean) {
     }
   }, [fail]);
 
+  const fetchKernelOverview = useCallback(async (): Promise<OwnerKernelOverview> => {
+    const auth = owner.current;
+    if (!auth) throw new CloudError(401, '未登录');
+    return api<OwnerKernelOverview>('/owner/kernel/overview', auth.access_token);
+  }, []);
+
+  const fetchKernelPersonas = useCallback(async (): Promise<OwnerPersona[]> => {
+    const auth = owner.current;
+    if (!auth) throw new CloudError(401, '未登录');
+    const data = await api<{ personas?: OwnerPersona[] }>('/owner/kernel/personas', auth.access_token);
+    return Array.isArray(data.personas) ? data.personas : [];
+  }, []);
+
+  const patchKernelPersona = useCallback(
+    async (
+      personaId: string,
+      patch: Partial<Pick<OwnerPersona, 'name' | 'description' | 'system_prompt' | 'life_profile' | 'existence_mode'>>
+    ): Promise<OwnerPersona> => {
+      const auth = owner.current;
+      if (!auth) throw new CloudError(401, '未登录');
+      const data = await api<{ persona: OwnerPersona }>(
+        `/owner/kernel/personas/${encodeURIComponent(personaId)}`,
+        auth.access_token,
+        patch,
+        'PATCH'
+      );
+      return data.persona;
+    },
+    []
+  );
+
+  const fetchKernelMemories = useCallback(async (): Promise<OwnerMemoryItem[]> => {
+    const auth = owner.current;
+    if (!auth) throw new CloudError(401, '未登录');
+    const data = await api<{ memories?: OwnerMemoryItem[] }>('/owner/kernel/memory', auth.access_token);
+    return Array.isArray(data.memories) ? data.memories : [];
+  }, []);
+
+  const createKernelMemory = useCallback(
+    async (body: {
+      content: string;
+      category?: string;
+      keywords?: string;
+      importance?: number;
+      status?: string;
+    }): Promise<OwnerMemoryItem> => {
+      const auth = owner.current;
+      if (!auth) throw new CloudError(401, '未登录');
+      const data = await api<{ memory: OwnerMemoryItem }>('/owner/kernel/memory', auth.access_token, body, 'POST');
+      return data.memory;
+    },
+    []
+  );
+
+  const patchKernelMemory = useCallback(
+    async (
+      memoryId: number,
+      patch: Partial<Pick<OwnerMemoryItem, 'content' | 'category' | 'keywords' | 'importance' | 'status'>>
+    ): Promise<OwnerMemoryItem> => {
+      const auth = owner.current;
+      if (!auth) throw new CloudError(401, '未登录');
+      const data = await api<{ memory: OwnerMemoryItem }>(
+        `/owner/kernel/memory/${memoryId}`,
+        auth.access_token,
+        patch,
+        'PATCH'
+      );
+      return data.memory;
+    },
+    []
+  );
+
+  const deleteKernelMemory = useCallback(async (memoryId: number): Promise<void> => {
+    const auth = owner.current;
+    if (!auth) throw new CloudError(401, '未登录');
+    await api<{ deleted: boolean }>(`/owner/kernel/memory/${memoryId}`, auth.access_token, undefined, 'DELETE');
+  }, []);
+
   const editMemory = async (patch: Memory | { clear: true }) => {
     const auth = owner.current;
     if (!auth) return false;
@@ -369,8 +475,13 @@ export function useStudyCloud(scholar: boolean) {
     }
   };
 
-  return { account, space, message, online, drawer, setDrawer, memory, editMemory, line,
-    setTasks, finish, prefer, breakdown, chat, loadChatHistory, clearChatHistory, authenticate, logout, sync };
+  return {
+    account, space, message, online, drawer, setDrawer, memory, editMemory, line,
+    setTasks, finish, prefer, breakdown, chat, loadChatHistory, clearChatHistory,
+    fetchKernelOverview, fetchKernelPersonas, patchKernelPersona,
+    fetchKernelMemories, createKernelMemory, patchKernelMemory, deleteKernelMemory,
+    authenticate, logout, sync,
+  };
 }
 
 export type StudyCloud = ReturnType<typeof useStudyCloud>;

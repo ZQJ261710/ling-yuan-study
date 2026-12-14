@@ -78,12 +78,171 @@ class MockYuiKernel:
         self.reg_events: dict[str, asyncio.Event] = {}
         self.pong_events: dict[str, asyncio.Event] = {}
         self.pending_rpcs: dict[str, asyncio.Future] = {}
+        self.personas = {
+            "persona_e6ed39b6": {
+                "id": "persona_e6ed39b6",
+                "name": "零源",
+                "description": "Default persona",
+                "system_prompt": "Original system prompt",
+                "life_profile": "住在书房",
+                "existence_mode": "digital_ai",
+            }
+        }
+        self.memories = [
+            {
+                "id": 101,
+                "content": "喜欢下雨天听细雨写代码",
+                "category": "preference",
+                "category_label": "偏好习惯",
+                "keywords": "细雨,代码",
+                "keywords_list": ["细雨", "代码"],
+                "importance": 0.8,
+                "status": "pinned",
+                "vitality": 0.96,
+            }
+        ]
+        self.next_mem_id = 102
         self.server: uvicorn.Server | None = None
         self.thread: threading.Thread | None = None
         self.app = self._build_app()
 
     def _build_app(self) -> FastAPI:
         app = FastAPI()
+
+        @app.get("/health")
+        async def mock_health():
+            return {
+                "ok": True,
+                "service": "yui-core-v2",
+                "version": "2.0.0-alpha",
+                "ready": True,
+                "timezone": "Europe/Madrid",
+                "online_ws": len(self.ws_conns),
+                "plugins_loaded": ["weather", "web_search", "market"],
+                "plugins_failed": {},
+                "pending_tasks": 0,
+            }
+
+        @app.get("/v1/state")
+        async def mock_state(user_id: str = "owner", authorization: str | None = Header(default=None)):
+            if authorization != f"Bearer {self.expected_token}":
+                raise HTTPException(401, "invalid token")
+            return {
+                "ok": True,
+                "user_id": user_id,
+                "persona": self.personas["persona_e6ed39b6"],
+                "emotion": {
+                    "energy": 84.5,
+                    "mood_score": 62.0,
+                    "affection": 78.0,
+                    "loneliness": 12.0,
+                    "annoyance": 4.0,
+                    "energy_label": "充沛",
+                    "emotion_label": "愉悦",
+                    "last_reason": "配合得很好",
+                },
+                "habitat": {
+                    "room_name": "暖阳书房",
+                    "atmosphere": "sunlit",
+                    "sensation_line": "桌角暖光正正好。",
+                    "online_ws_devices": len(self.ws_conns),
+                },
+                "plugins": {"loaded": ["weather", "web_search", "market"], "failed": {}, "skipped": []},
+            }
+
+        @app.get("/v1/usage")
+        async def mock_usage(scope: str = "day", user_id: str | None = None, authorization: str | None = Header(default=None)):
+            if authorization != f"Bearer {self.expected_token}":
+                raise HTTPException(401, "invalid token")
+            return {
+                "ok": True,
+                "usage": {
+                    "scope": scope,
+                    "requests": 6,
+                    "prompt_tokens": 12000,
+                    "completion_tokens": 1400,
+                    "cached_tokens": 9000,
+                    "total_tokens": 13400,
+                    "cache_hit_rate": 0.75,
+                    "estimated_cost_cny": 0.042,
+                    "estimated_cost_usd": 0.0058,
+                    "currency": "CNY",
+                    "monthly_budget": 50.0,
+                    "budget_percent": 0.08,
+                    "background_circuit_breaker": {
+                        "date": "2026-12-14",
+                        "daily_limit": 40,
+                        "used_today": 3,
+                        "remaining": 37,
+                        "tripped": False,
+                    },
+                },
+            }
+
+        @app.get("/v1/personas")
+        async def mock_list_personas(authorization: str | None = Header(default=None)):
+            if authorization != f"Bearer {self.expected_token}":
+                raise HTTPException(401, "invalid token")
+            return {"ok": True, "personas": list(self.personas.values())}
+
+        @app.patch("/v1/personas/{persona_id}")
+        async def mock_patch_persona(persona_id: str, request: Request, authorization: str | None = Header(default=None)):
+            if authorization != f"Bearer {self.expected_token}":
+                raise HTTPException(401, "invalid token")
+            if persona_id not in self.personas:
+                raise HTTPException(404, "not found")
+            patch = await request.json()
+            self.personas[persona_id].update(patch)
+            return {"ok": True, "persona": self.personas[persona_id]}
+
+        @app.get("/v1/memory")
+        async def mock_list_memory(user_id: str = "owner", authorization: str | None = Header(default=None)):
+            if authorization != f"Bearer {self.expected_token}":
+                raise HTTPException(401, "invalid token")
+            return {"ok": True, "user_id": user_id, "memories": self.memories}
+
+        @app.post("/v1/memory")
+        async def mock_create_memory(request: Request, authorization: str | None = Header(default=None)):
+            if authorization != f"Bearer {self.expected_token}":
+                raise HTTPException(401, "invalid token")
+            body = await request.json()
+            item = {
+                "id": self.next_mem_id,
+                "content": body["content"],
+                "category": body.get("category", "fact"),
+                "category_label": "个人事实",
+                "keywords": body.get("keywords", ""),
+                "keywords_list": [],
+                "importance": body.get("importance", 0.7),
+                "status": body.get("status", "active"),
+                "vitality": 1.0,
+            }
+            self.next_mem_id += 1
+            self.memories.append(item)
+            return {"ok": True, "memory": item}
+
+        @app.patch("/v1/memory/{memory_id}")
+        async def mock_patch_memory(memory_id: int, request: Request, authorization: str | None = Header(default=None)):
+            if authorization != f"Bearer {self.expected_token}":
+                raise HTTPException(401, "invalid token")
+            patch = await request.json()
+            for item in self.memories:
+                if item["id"] == memory_id:
+                    for k in ("content", "category", "keywords", "importance", "status"):
+                        if k in patch:
+                            item[k] = patch[k]
+                    return {"ok": True, "memory": item}
+            raise HTTPException(404, "not found")
+
+        @app.delete("/v1/memory/{memory_id}")
+        async def mock_delete_memory(memory_id: int, user_id: str = "owner", authorization: str | None = Header(default=None)):
+            if authorization != f"Bearer {self.expected_token}":
+                raise HTTPException(401, "invalid token")
+            before = len(self.memories)
+            self.memories = [m for m in self.memories if m["id"] != memory_id]
+            if len(self.memories) == before:
+                raise HTTPException(404, "not found")
+            return {"ok": True, "deleted": True, "memory_id": memory_id}
 
         @app.websocket("/v1/ws")
         async def ws_endpoint(websocket: WebSocket):
@@ -111,7 +270,7 @@ class MockYuiKernel:
                     if mtype == "register_capabilities":
                         caps = msg.get("capabilities") or []
                         assert msg.get("device_id") == "lingyuan-web"
-                        assert len(caps) == 4
+                        assert len(caps) == 6, len(caps)
                         for cap in caps:
                             assert cap.get("risk") == "safe" and "risk_level" not in cap, cap
                         self.registered_caps[user_id] = caps
@@ -188,8 +347,10 @@ class MockYuiKernel:
 
                 r2 = await invoke("list_tasks", {"include_done": True})
                 assert r2["ok"], r2
+                assert r2["result"].get("current_focus_task_id") is not None, r2
                 titles_a = [t["title"] for t in r2["result"]["tasks"]]
                 assert "联调测试目标" in titles_a and "B专属私有任务" not in titles_a, r2
+                assert any(t["title"] == "联调测试目标" and t["is_focus"] is True for t in r2["result"]["tasks"]), r2
 
                 r3 = await invoke("add_task", {"title": "第二条待办"})
                 assert r3["ok"] and r3["result"]["created"] is True, r3
@@ -203,9 +364,31 @@ class MockYuiKernel:
                 r6 = await invoke("complete_task", {"task_id": "b-only-task"})
                 assert r6["ok"] is False, f"expected cross-user rejection: {r6}"
 
+                # 验证多条模糊匹配反问保护：不误改数据库
+                amb1 = await invoke("complete_task", {"title": "高数练习"})
+                assert amb1["ok"] is False and amb1["result"].get("ambiguous") is True, amb1
+                assert len(amb1["result"].get("candidates") or []) == 2, amb1
+                amb2 = await invoke("set_focus_task", {"title": "高数练习"})
+                assert amb2["ok"] is False and amb2["result"].get("ambiguous") is True, amb2
+
+                # 验证网页操控指令缓冲：番茄钟 + 光影/白噪音
+                c1 = await invoke("set_atmosphere", {"theme": "lamp", "ambient": "rain"})
+                assert c1["ok"], c1
+                c2 = await invoke("control_pomodoro", {"action": "switch_scheme", "scheme": "50/10"})
+                assert c2["ok"], c2
+                c3 = await invoke("control_pomodoro", {"action": "start"})
+                assert c3["ok"], c3
+
                 return {
                     "ok": True,
-                    "reply": "**搞定啦**，已经更新工作台待办：\n- 联调测试目标（已完成）\n- `第二条待办`（焦点）",
+                    "action": "happy",
+                    "emotion": {
+                        "emotion_label": "愉悦",
+                        "energy_label": "充沛",
+                        "energy": 84.5,
+                        "mood_score": 62.0,
+                    },
+                    "reply": "**搞定啦**，已经更新工作台待办并切好台灯和番茄钟：\n- 联调测试目标（已完成）\n- `第二条待办`（焦点）",
                 }
 
             if user_id == "study_2":
@@ -343,8 +526,10 @@ def check(client, config):
         provider.shutdown()
     print("PASS chat auth / memory / history / shared quota / hot reload / timeout", flush=True)
 
-    # 验证 yui-kernel WS 设备注册、反向 RPC 无死锁回传、心跳及多用户隔离
+    # 验证 yui-kernel WS 设备注册、反向 RPC 无死锁回传、模糊匹配保护、情绪透传与主号中控台代理
     call("/tasks", {"id": "b-only-task", "title": "B专属私有任务"}, b)
+    call("/tasks", {"id": "amb-1", "title": "高数练习一"}, a)
+    call("/tasks", {"id": "amb-2", "title": "高数练习二"}, a)
     with MockYuiKernel("mock-yui-token") as yui_mock:
         config.write_text(
             f"YUI_CORE_URL={yui_mock.url}\n"
@@ -354,36 +539,75 @@ def check(client, config):
             "LLM_API_KEY=\n",
             encoding="utf-8",
         )
-        res_a = call("/ai/chat", {"prompt": "帮我加一条联调测试目标并切换焦点"}, a)
+        assert call("/auth/me", token=a)["is_owner"] is True
+        assert call("/auth/me", token=b)["is_owner"] is False
+
+        # 主号中控台代理鉴权校验
+        call("/owner/kernel/overview", status=401)
+        call("/owner/kernel/overview", token=b, status=403)
+        call("/owner/kernel/personas", token=b, status=403)
+        call("/owner/kernel/memory", token=b, status=403)
+
+        ov = call("/owner/kernel/overview", token=a)
+        assert ov["health"]["service"] == "yui-core-v2" and ov["usage_day"]["cache_hit_rate"] == 0.75, ov
+        personas = call("/owner/kernel/personas", token=a)["personas"]
+        assert personas[0]["id"] == "persona_e6ed39b6"
+        patched_p = call(
+            "/owner/kernel/personas/persona_e6ed39b6",
+            {"system_prompt": "Updated prompt", "existence_mode": "human_companion"},
+            a,
+            method="PATCH",
+        )["persona"]
+        assert patched_p["system_prompt"] == "Updated prompt" and patched_p["existence_mode"] == "human_companion"
+
+        mems_before = call("/owner/kernel/memory", token=a)["memories"]
+        assert len(mems_before) == 1
+        created_mem = call(
+            "/owner/kernel/memory",
+            {"content": "晚上十点半之后尽量不喝冰饮料", "category": "preference", "status": "pinned"},
+            a,
+        )["memory"]
+        call(f"/owner/kernel/memory/{created_mem['id']}", {"content": "十点半后喝温水"}, a, method="PATCH")
+        call(f"/owner/kernel/memory/{created_mem['id']}", token=a, method="DELETE")
+
+        res_a = call("/ai/chat", {"prompt": "帮我加一条联调测试目标、切台灯开细雨声并开始番茄钟"}, a)
         assert res_a["source"] == "llm"
+        assert res_a["action"] == "happy" and res_a["emotion"]["emotion_label"] == "愉悦", res_a
         assert res_a["tasks_changed"] is True, res_a
         assert any("联调测试目标" in act for act in res_a["task_actions"]), res_a
         assert any("第二条待办" in act for act in res_a["task_actions"]), res_a
+        assert len(res_a["client_commands"]) == 3, res_a
+        assert any(cmd["type"] == "set_atmosphere" and cmd["theme"] == "lamp" for cmd in res_a["client_commands"])
+        assert any(cmd["type"] == "control_pomodoro" and cmd["action"] == "start" for cmd in res_a["client_commands"])
+        assert "切换光影：台灯" in res_a["ui_actions"] and "已开始本轮专注" in res_a["ui_actions"], res_a
+
         tasks_a = call("/tasks", token=a)
         by_title_a = {t["title"]: t for t in tasks_a}
         assert by_title_a["联调测试目标"]["status"] == "done"
         assert by_title_a["第二条待办"]["priority"] == "focus"
+        # 确认模糊匹配反问保护未误改高数练习一 / 二
+        assert by_title_a["高数练习一"]["status"] == "todo"
+        assert by_title_a["高数练习二"]["status"] == "todo"
+
         hist_a_ws = call("/ai/chat/history?limit=10", token=a)["messages"]
-        assert hist_a_ws[-1]["meta_tag"] == "task_updated", hist_a_ws[-1]
+        assert hist_a_ws[-1]["meta_tag"] == "task_updated" and hist_a_ws[-1]["action"] == "happy", hist_a_ws[-1]
 
         res_b = call("/ai/chat", {"prompt": "查看我的待办并加一条 B 的任务"}, b)
         assert res_b["source"] == "llm" and res_b["tasks_changed"] is True, res_b
         tasks_b = call("/tasks", token=b)
         by_title_b = {t["title"]: t for t in tasks_b}
         assert "B的新任务" in by_title_b and "第二条待办" not in by_title_b
-        assert {c["name"] for c in yui_mock.registered_caps.get("owner", [])} == {
+        expected_caps = {
             "list_tasks",
             "add_task",
             "complete_task",
             "set_focus_task",
+            "control_pomodoro",
+            "set_atmosphere",
         }
-        assert {c["name"] for c in yui_mock.registered_caps.get("study_2", [])} == {
-            "list_tasks",
-            "add_task",
-            "complete_task",
-            "set_focus_task",
-        }
-    print("PASS yui-kernel WS bridge / RPC / isolation / tasks_changed", flush=True)
+        assert {c["name"] for c in yui_mock.registered_caps.get("owner", [])} == expected_caps
+        assert {c["name"] for c in yui_mock.registered_caps.get("study_2", [])} == expected_caps
+    print("PASS yui-kernel WS bridge / commands / ambiguous guard / owner console / emotion", flush=True)
 
 
 if __name__ == "__main__":

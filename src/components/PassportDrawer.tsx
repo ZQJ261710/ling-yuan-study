@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { StudyCloud } from '../hooks/useStudyCloud';
 import { apiBase, CloudError, type Memory } from '../utils/studyCloud';
+
+const OwnerKernelConsole = lazy(() => import('./OwnerKernelConsole'));
 
 const labels: Record<keyof Memory, string> = {
   profile_summary: '近期目标', study_habits: '学习习惯', recent_context: '上次进度',
@@ -17,7 +19,16 @@ export default function PassportDrawer({ cloud }: { cloud: StudyCloud }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<Memory | null>(null);
+  const [panelTab, setPanelTab] = useState<'passport' | 'kernel'>('passport');
   const { account, memory, space, setDrawer } = cloud;
+  const isOwner = Boolean(account?.user.is_owner);
+  const activeTab = isOwner ? panelTab : 'passport';
+
+  useEffect(() => {
+    if (!isOwner && panelTab !== 'passport') {
+      setPanelTab('passport');
+    }
+  }, [isOwner, panelTab]);
 
   useEffect(() => {
     const el = panel.current!;
@@ -56,14 +67,63 @@ export default function PassportDrawer({ cloud }: { cloud: StudyCloud }) {
         initial={reduce ? false : { x: '100%' }}
         animate={{ x: 0 }}
         transition={{ duration: .32, ease: [.22, 1, .36, 1] }}
-        className="ml-auto h-full w-full max-w-[420px] overflow-y-auto overscroll-contain border-l border-hairline-strong bg-canvas px-7 py-8 font-mincho sm:px-10"
+        data-lenis-prevent=""
+        className={`editorial-scrollbar ml-auto h-full w-full overflow-y-auto overscroll-contain border-l border-hairline-strong bg-canvas px-7 py-8 font-mincho transition-[max-width] duration-300 sm:px-10 ${
+          activeTab === 'kernel' ? 'max-w-[min(680px,94vw)]' : 'max-w-[420px]'
+        }`}
       >
         <header className="flex items-center justify-between border-b border-hairline-strong pb-5">
-          <h2 id="passport-heading" className="text-xl tracking-[.2em]">书房通行证</h2>
+          <h2 id="passport-heading" className="text-xl tracking-[.2em]">
+            {activeTab === 'kernel' ? '零源中控台' : '书房通行证'}
+          </h2>
           <button type="button" className={link} onClick={() => setDrawer(false)}>关闭</button>
         </header>
+        {isOwner && (
+          <nav
+            role="tablist"
+            aria-label="档案与内核中控台切换"
+            className="mt-5 grid grid-cols-2 border border-hairline-strong bg-paper-inset"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'passport'}
+              onClick={() => setPanelTab('passport')}
+              className={`py-2 font-mincho text-xs tracking-[0.18em] transition-colors ${
+                activeTab === 'passport'
+                  ? 'bg-ink font-medium text-canvas'
+                  : 'text-ink-secondary hover:text-ink'
+              }`}
+            >
+              云端档案
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'kernel'}
+              onClick={() => setPanelTab('kernel')}
+              className={`border-l border-hairline-strong py-2 font-mincho text-xs tracking-[0.18em] transition-colors ${
+                activeTab === 'kernel'
+                  ? 'bg-cobalt font-medium text-canvas'
+                  : 'text-ink-secondary hover:text-ink'
+              }`}
+            >
+              内核中控台
+            </button>
+          </nav>
+        )}
         <p role="status" className="mt-4 text-[13px] leading-6 text-ink-muted">{error || cloud.message}</p>
-        {!apiBase ? (
+        {activeTab === 'kernel' && isOwner ? (
+          <Suspense
+            fallback={
+              <p className="py-10 text-center font-mono text-xs tracking-[0.18em] text-ink-muted">
+                LOADING KERNEL CONSOLE...
+              </p>
+            }
+          >
+            <OwnerKernelConsole cloud={cloud} />
+          </Suspense>
+        ) : !apiBase ? (
           <p className="mt-8 text-sm leading-7">这里暂时只使用本机档案。待办和今日专注记录会留在这个浏览器里。</p>
         ) : !account ? (
           <>

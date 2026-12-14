@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import json
 import logging
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -13,7 +14,7 @@ from uuid import uuid4
 import websockets
 from pydantic import ValidationError
 
-from .core import db, settings
+from .core import db, is_owner_uid, owner_uids, settings
 from .store import Changes, Task, create_task, find_task, task_dict, update_task
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,7 +27,10 @@ PLATFORM = "web"
 CAPABILITIES: list[dict[str, Any]] = [
     {
         "name": "list_tasks",
-        "description": "查看当前用户在网站学习工作台中的未完成与近期已完成待办清单。",
+        "description": (
+            "【yuankong.eu 学习工作台与番茄钟专属能力】查看当前用户在网页工作台中的未完成与近期已完成待办清单，"
+            "并明确标出当前番茄钟绑定的焦点任务。"
+        ),
         "parameters": {
             "type": "object",
             "properties": {
@@ -47,7 +51,10 @@ CAPABILITIES: list[dict[str, Any]] = [
     },
     {
         "name": "add_task",
-        "description": "在当前用户的网站学习工作台新增一条待办任务，可选顺手设为当前番茄钟焦点或附带拆解子步骤。",
+        "description": (
+            "【yuankong.eu 学习工作台与番茄钟专属能力】在网页工作台新增一条待办任务（可选顺手设为当前番茄钟焦点或附带子步骤）。"
+            "注意：仅用于网页待办；若用户意图更像定时闹钟或其他外部设备且拿不准，请先反问确认，不要强行写入。"
+        ),
         "parameters": {
             "type": "object",
             "properties": {
@@ -72,7 +79,10 @@ CAPABILITIES: list[dict[str, Any]] = [
     },
     {
         "name": "complete_task",
-        "description": "将当前用户的指定未完成待办标记为已完成（支持传 task_id 或按 title 匹配）。",
+        "description": (
+            "【yuankong.eu 学习工作台与番茄钟专属能力】将网页工作台中的指定未完成待办标记为已完成。"
+            "若命中多条相似待办将返回候选列表而不擅自猜测，此时请先向用户确认具体是哪一条。"
+        ),
         "parameters": {
             "type": "object",
             "properties": {
@@ -91,7 +101,10 @@ CAPABILITIES: list[dict[str, Any]] = [
     },
     {
         "name": "set_focus_task",
-        "description": "将当前用户的某条未完成待办设为首屏番茄钟绑定的焦点任务（支持传 task_id 或按 title 匹配）。",
+        "description": (
+            "【yuankong.eu 学习工作台与番茄钟专属能力】将某条未完成待办设为首屏番茄钟绑定的焦点任务。"
+            "若命中多条相似待办请根据返回的 candidates 向用户反问确认。"
+        ),
         "parameters": {
             "type": "object",
             "properties": {
@@ -108,13 +121,92 @@ CAPABILITIES: list[dict[str, Any]] = [
         },
         "risk": "safe",
     },
+    {
+        "name": "control_pomodoro",
+        "description": (
+            "【yuankong.eu 学习工作台与番茄钟专属能力】直接操控当前网页内的番茄钟计时器（开始、暂停、重置、切入休息、切档或开关沉浸伴学）。"
+            "仅控制网页内计时器；若用户看起来是想设系统闹钟或外部提醒且不确定，请先反问确认。"
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["start", "pause", "reset", "start_break", "switch_scheme", "toggle_immersive"],
+                    "description": "操作类型：start 开始 / pause 暂停 / reset 重置 / start_break 切入休息 / switch_scheme 切换方案 / toggle_immersive 进出沉浸伴学",
+                },
+                "scheme": {
+                    "type": "string",
+                    "enum": ["25/5", "50/10"],
+                    "description": "当 action=switch_scheme 时指定方案：25/5 或 50/10",
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "description": "当 action=toggle_immersive 时指定是否开启沉浸伴学（默认 true）",
+                },
+            },
+            "required": ["action"],
+        },
+        "risk": "safe",
+    },
+    {
+        "name": "set_atmosphere",
+        "description": (
+            "【yuankong.eu 学习工作台与番茄钟专属能力】调节当前网页书房的光影主题（午后/余晖/台灯）与环境白噪音（静音/细雨/微风）。"
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "theme": {
+                    "type": "string",
+                    "enum": ["afternoon", "dusk", "lamp"],
+                    "description": "可选光影主题：afternoon 午后 / dusk 余晖 / lamp 台灯",
+                },
+                "ambient": {
+                    "type": "string",
+                    "enum": ["mute", "rain", "wind"],
+                    "description": "可选白噪音：mute 静音 / rain 细雨 / wind 微风",
+                },
+            },
+            "required": [],
+        },
+        "risk": "safe",
+    },
 ]
+
+_POMODORO_ACTIONS = {"start", "pause", "reset", "start_break", "switch_scheme", "toggle_immersive"}
+_THEME_ALIASES = {
+    "afternoon": "afternoon",
+    "day": "afternoon",
+    "午后": "afternoon",
+    "dusk": "dusk",
+    "余晖": "dusk",
+    "lamp": "lamp",
+    "night": "lamp",
+    "台灯": "lamp",
+}
+_THEME_LABELS = {"afternoon": "午后", "dusk": "余晖", "lamp": "台灯"}
+_AMBIENT_ALIASES = {
+    "mute": "mute",
+    "静音": "mute",
+    "rain": "rain",
+    "细雨": "rain",
+    "wind": "wind",
+    "breeze": "wind",
+    "微风": "wind",
+}
+_AMBIENT_LABELS = {"mute": "环境音静音", "rain": "开启细雨白噪音", "wind": "开启微风白噪音"}
+
+
+@dataclass
+class TurnBuffer:
+    task_actions: list[str] = field(default_factory=list)
+    client_commands: list[dict[str, Any]] = field(default_factory=list)
+    ui_actions: list[str] = field(default_factory=list)
 
 
 def resolve_yui_identity(uid: int, cfg: dict[str, Any] | None = None) -> tuple[str, bool]:
-    cfg = cfg if cfg is not None else settings()
-    owner_raw = str(cfg.get("YUI_OWNER_UID") or "").strip()
-    if owner_raw.isdigit() and int(owner_raw) == uid:
+    if is_owner_uid(uid, cfg):
         return "owner", True
     return f"study_{uid}", False
 
@@ -140,15 +232,17 @@ def _build_ws_url(base_url: str, yui_user_id: str) -> str:
     return f"{ws_base}/v1/ws?{query}"
 
 
-def _serialize_task(row_or_dict: Any) -> dict[str, Any]:
+def _serialize_task(row_or_dict: Any, *, focus_task_id: str | None = None) -> dict[str, Any]:
     data = dict(row_or_dict)
     if "substeps_json" in data:
         data["substeps"] = json.loads(data.pop("substeps_json") or "[]")
+    tid = str(data["id"])
     return {
-        "id": str(data["id"]),
+        "id": tid,
         "title": str(data["title"]),
         "status": str(data["status"]),
         "priority": str(data.get("priority") or "normal"),
+        "is_focus": bool(focus_task_id and tid == focus_task_id and str(data["status"]) == "todo"),
         "pomodoro_dots": int(data.get("pomodoro_dots") or 0),
         "substeps": list(data.get("substeps") or []),
     }
@@ -156,19 +250,20 @@ def _serialize_task(row_or_dict: Any) -> dict[str, Any]:
 
 def _match_todo_task(
     todo_rows: list[dict[str, Any]], task_id: str, title: str
-) -> tuple[dict[str, Any] | None, str, list[dict[str, str]]]:
+) -> tuple[dict[str, Any] | None, str, list[dict[str, str]], bool]:
     if task_id:
         for row in todo_rows:
             if row["id"] == task_id:
-                return row, "", []
-        return None, f"未在未完成待办中找到 id={task_id} 的任务", []
+                return row, "", [], False
+        return None, f"未在未完成待办中找到 id={task_id} 的任务", [], False
 
     query = title.casefold()
     exact = [row for row in todo_rows if row["title"].strip().casefold() == query]
     if len(exact) == 1:
-        return exact[0], "", []
+        return exact[0], "", [], False
     if len(exact) > 1:
-        return exact[0], "", []
+        candidates = [{"id": r["id"], "title": r["title"]} for r in exact[:8]]
+        return None, "匹配到多条待办，请向用户确认具体是哪一条", candidates, True
 
     partial = [
         row
@@ -177,11 +272,11 @@ def _match_todo_task(
         or row["title"].strip().casefold() in query
     ]
     if len(partial) == 1:
-        return partial[0], "", []
+        return partial[0], "", [], False
     if len(partial) > 1:
         candidates = [{"id": r["id"], "title": r["title"]} for r in partial[:8]]
-        return None, f"匹配到多条包含「{title}」的未完成待办，请指定更精确的标题或 task_id", candidates
-    return None, f"未找到标题匹配「{title}」的未完成待办", []
+        return None, "匹配到多条待办，请向用户确认具体是哪一条", candidates, True
+    return None, f"未找到标题匹配「{title}」的未完成待办", [], False
 
 
 def _demote_other_focus(c: Any, uid: int, keep_id: str = "") -> None:
@@ -223,10 +318,18 @@ def _exec_list_tasks(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any], st
             (uid,),
         ).fetchall()
 
-    todos = [_serialize_task(r) for r in todo_rows]
+    focus_row = next((r for r in todo_rows if str(r["priority"]) == "focus"), None)
+    if focus_row is None and todo_rows:
+        focus_row = todo_rows[0]
+    focus_id = str(focus_row["id"]) if focus_row is not None else None
+    focus_title = str(focus_row["title"]) if focus_row is not None else None
+
+    todos = [_serialize_task(r, focus_task_id=focus_id) for r in todo_rows]
     dones = [_serialize_task(r) for r in done_rows] if include_done else []
     combined = (todos + dones)[:limit]
     return {
+        "current_focus_task_id": focus_id,
+        "current_focus_title": focus_title,
         "tasks": combined,
         "todo_count": len(todo_rows),
         "done_count": len(done_rows),
@@ -271,7 +374,7 @@ def _exec_add_task(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any], str]
         ).fetchall()
         for row in existing_rows:
             if row["title"].strip().casefold() == task_model.title.casefold():
-                existing = _serialize_task(row)
+                existing = _serialize_task(row, focus_task_id=row["id"] if row["priority"] == "focus" else None)
                 if set_focus:
                     _demote_other_focus(c, uid, existing["id"])
                     substeps_patch = (
@@ -290,7 +393,7 @@ def _exec_add_task(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any], str]
                         "created": False,
                         "already_exists": True,
                         "focus_updated": True,
-                        "task": _serialize_task(updated),
+                        "task": _serialize_task(updated, focus_task_id=updated["id"]),
                     }, f"设为焦点待办：{updated['title']}"
                 return {
                     "created": False,
@@ -312,7 +415,7 @@ def _exec_add_task(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any], str]
     return {
         "created": True,
         "already_exists": False,
-        "task": _serialize_task(created),
+        "task": _serialize_task(created, focus_task_id=created["id"] if set_focus else None),
     }, action
 
 
@@ -334,8 +437,16 @@ def _exec_complete_task(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any],
             ).fetchall()
         ]
         todo_rows = [r for r in all_rows if r["status"] == "todo"]
-        matched, err_msg, candidates = _match_todo_task(todo_rows, task_id, title)
+        matched, err_msg, candidates, ambiguous = _match_todo_task(todo_rows, task_id, title)
         if matched is None:
+            if ambiguous:
+                return {
+                    "_rpc_ok": False,
+                    "_rpc_error": err_msg,
+                    "ambiguous": True,
+                    "candidates": candidates,
+                    "message": err_msg,
+                }, ""
             done_match = next(
                 (
                     r
@@ -353,7 +464,8 @@ def _exec_complete_task(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any],
             return {
                 "_rpc_ok": False,
                 "_rpc_error": err_msg,
-                "candidates": candidates,
+                "ambiguous": False,
+                "candidates": [],
                 "todo_tasks": [{"id": r["id"], "title": r["title"]} for r in todo_rows[:10]],
             }, ""
 
@@ -385,25 +497,84 @@ def _exec_set_focus_task(uid: int, args: dict[str, Any]) -> tuple[dict[str, Any]
             ).fetchall()
         ]
         todo_rows = [r for r in all_rows if r["status"] == "todo"]
-        matched, err_msg, candidates = _match_todo_task(todo_rows, task_id, title)
+        matched, err_msg, candidates, ambiguous = _match_todo_task(todo_rows, task_id, title)
         if matched is None:
             return {
                 "_rpc_ok": False,
                 "_rpc_error": err_msg,
+                "ambiguous": ambiguous,
                 "candidates": candidates,
-                "todo_tasks": [{"id": r["id"], "title": r["title"]} for r in todo_rows[:10]],
+                "message": err_msg,
+                "todo_tasks": [] if ambiguous else [{"id": r["id"], "title": r["title"]} for r in todo_rows[:10]],
             }, ""
 
         _demote_other_focus(c, uid, matched["id"])
         update_task(c, uid, matched["id"], Changes(priority="focus"))
-        updated = _serialize_task(find_task(c, uid, matched["id"]))
+        updated = _serialize_task(find_task(c, uid, matched["id"]), focus_task_id=matched["id"])
     return {"focused": True, "task": updated}, f"切换焦点待办：{updated['title']}"
+
+
+def _exec_control_pomodoro(args: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+    action = str(args.get("action") or "").strip().lower()
+    if action not in _POMODORO_ACTIONS:
+        raise ValueError("不支持的番茄钟操作，请从 start/pause/reset/start_break/switch_scheme/toggle_immersive 中选择")
+
+    cmd: dict[str, Any] = {"type": "control_pomodoro", "action": action}
+    if action == "switch_scheme":
+        raw_scheme = str(args.get("scheme") or "").strip()
+        normalized = raw_scheme.replace("-", "/")
+        if normalized not in ("25/5", "50/10"):
+            raise ValueError("switch_scheme 需要提供 scheme='25/5' 或 '50/10'")
+        cmd["scheme"] = normalized
+        ui_label = f"切换 {normalized} 番茄钟"
+    elif action == "toggle_immersive":
+        raw_enabled = args.get("enabled")
+        enabled = True if raw_enabled is None else bool(raw_enabled)
+        cmd["enabled"] = enabled
+        ui_label = "开启沉浸伴学" if enabled else "退出沉浸伴学"
+    elif action == "start":
+        ui_label = "已开始本轮专注"
+    elif action == "pause":
+        ui_label = "已暂停番茄钟"
+    elif action == "reset":
+        ui_label = "已重置当前计时"
+    else:
+        ui_label = "切入休息时间"
+
+    return {"scheduled": True, "command": cmd}, cmd, [ui_label]
+
+
+def _exec_set_atmosphere(args: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+    raw_theme = args.get("theme")
+    raw_ambient = args.get("ambient")
+
+    cmd: dict[str, Any] = {"type": "set_atmosphere"}
+    labels: list[str] = []
+
+    if raw_theme not in (None, ""):
+        theme_key = _THEME_ALIASES.get(str(raw_theme).strip().lower())
+        if not theme_key:
+            raise ValueError("theme 仅支持 afternoon / dusk / lamp")
+        cmd["theme"] = theme_key
+        labels.append(f"切换光影：{_THEME_LABELS[theme_key]}")
+
+    if raw_ambient not in (None, ""):
+        ambient_key = _AMBIENT_ALIASES.get(str(raw_ambient).strip().lower())
+        if not ambient_key:
+            raise ValueError("ambient 仅支持 mute / rain / wind")
+        cmd["ambient"] = ambient_key
+        labels.append(_AMBIENT_LABELS[ambient_key])
+
+    if not labels:
+        raise ValueError("请至少指定 theme 或 ambient 其中一项")
+
+    return {"scheduled": True, "command": cmd}, cmd, labels
 
 
 def execute_capability_sync(
     uid: int, capability: str, arguments: dict[str, Any]
 ) -> tuple[bool, dict[str, Any], str, str]:
-    """Execute one local workbench capability synchronously on SQLite (no AI locks)."""
+    """Execute one SQLite task capability synchronously (no AI locks)."""
     args = arguments if isinstance(arguments, dict) else {}
     try:
         if capability == "list_tasks":
@@ -624,14 +795,26 @@ class _UserBridge:
             )
             return
 
-        ok, result, error, action_label = await asyncio.to_thread(
-            execute_capability_sync,
-            self.local_uid,
-            capability,
-            arguments or {},
-        )
-        if ok and action_label:
-            self.manager.record_action(self.local_uid, action_label)
+        clean_args = arguments or {}
+        if capability in ("control_pomodoro", "set_atmosphere"):
+            try:
+                if capability == "control_pomodoro":
+                    result, cmd, ui_labels = _exec_control_pomodoro(clean_args)
+                else:
+                    result, cmd, ui_labels = _exec_set_atmosphere(clean_args)
+                ok, error = True, ""
+                self.manager.record_client_command(self.local_uid, cmd, ui_labels)
+            except ValueError as exc:
+                ok, result, error = False, {}, str(exc)
+        else:
+            ok, result, error, action_label = await asyncio.to_thread(
+                execute_capability_sync,
+                self.local_uid,
+                capability,
+                clean_args,
+            )
+            if ok and action_label:
+                self.manager.record_task_action(self.local_uid, action_label)
 
         with contextlib.suppress(Exception):
             await send_json(
@@ -653,7 +836,7 @@ class YuiBridgeManager:
 
     def __init__(self) -> None:
         self._bridges: dict[int, _UserBridge] = {}
-        self._active_turns: dict[int, list[list[str]]] = {}
+        self._active_turns: dict[int, list[TurnBuffer]] = {}
         self._reaper_task: asyncio.Task[None] | None = None
         self._started = False
 
@@ -662,10 +845,11 @@ class YuiBridgeManager:
         cfg = settings()
         base = str(cfg.get("YUI_CORE_URL") or "").strip().rstrip("/")
         token = str(cfg.get("YUI_CORE_TOKEN") or "").strip()
-        owner_raw = str(cfg.get("YUI_OWNER_UID") or "").strip()
-        if base and token and owner_raw.isdigit():
-            owner_uid = int(owner_raw)
-            await self._start_or_refresh_bridge(owner_uid, "owner", persistent=True, core_url=base, core_token=token)
+        owners = sorted(owner_uids(cfg))
+        if base and token and owners:
+            await self._start_or_refresh_bridge(
+                owners[0], "owner", persistent=True, core_url=base, core_token=token
+            )
         if self._reaper_task is None or self._reaper_task.done():
             self._reaper_task = asyncio.create_task(self._reaper_loop(), name="yui_bridge_reaper")
 
@@ -768,26 +952,36 @@ class YuiBridgeManager:
             await asyncio.wait_for(item.registered_event.wait(), timeout=max(0.1, wait_sec))
         return bool(item.online and item.registered_event.is_set())
 
-    def begin_turn(self, uid: int) -> list[str]:
-        collector: list[str] = []
-        self._active_turns.setdefault(uid, []).append(collector)
-        return collector
+    def begin_turn(self, uid: int) -> TurnBuffer:
+        buf = TurnBuffer()
+        self._active_turns.setdefault(uid, []).append(buf)
+        return buf
 
-    def record_action(self, uid: int, label: str) -> None:
+    def record_task_action(self, uid: int, label: str) -> None:
         clean = (label or "").strip()
         if not clean:
             return
-        for collector in self._active_turns.get(uid, ()):
-            collector.append(clean)
+        for buf in self._active_turns.get(uid, ()):
+            buf.task_actions.append(clean)
 
-    def end_turn(self, uid: int, collector: list[str]) -> list[str]:
+    def record_client_command(
+        self, uid: int, command: dict[str, Any], ui_labels: list[str]
+    ) -> None:
+        for buf in self._active_turns.get(uid, ()):
+            buf.client_commands.append(dict(command))
+            for lbl in ui_labels:
+                clean = (lbl or "").strip()
+                if clean and clean not in buf.ui_actions:
+                    buf.ui_actions.append(clean)
+
+    def end_turn(self, uid: int, buf: TurnBuffer) -> TurnBuffer:
         bucket = self._active_turns.get(uid)
         if bucket is not None:
             with contextlib.suppress(ValueError):
-                bucket.remove(collector)
+                bucket.remove(buf)
             if not bucket:
                 self._active_turns.pop(uid, None)
-        return list(collector)
+        return buf
 
 
 bridge = YuiBridgeManager()

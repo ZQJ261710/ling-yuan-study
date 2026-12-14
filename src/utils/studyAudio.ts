@@ -238,6 +238,17 @@ function fadeOut(owner: AudioEngine, voice: Voice) {
   }, (FADE_OUT + 0.03) * 1000);
 }
 
+/** Pre-warm Web Audio inside a user gesture handler before async responses trigger ambient sound. */
+export function primeStudyAudio(): void {
+  if (typeof window === 'undefined') return;
+  const owner = engine ?? createEngine();
+  if (!owner) return;
+  engine = owner;
+  if (owner.context.state === 'suspended') {
+    void owner.context.resume().catch(() => undefined);
+  }
+}
+
 /** Call from the sound control's user-gesture handler to allow browser audio playback. */
 export function setAmbientSound(sound: AmbientSound): void {
   if (sound === 'mute') {
@@ -252,7 +263,7 @@ export function setAmbientSound(sound: AmbientSound): void {
   if (owner.active?.sound !== sound) {
     const previous = owner.active;
     const voice = play(owner, sound);
-    if (previous) fadeOut(owner, previous);
+    if (previous) fadeOut(engine, previous);
     owner.voices.add(voice);
     owner.active = voice;
   }
@@ -264,6 +275,30 @@ export function setAmbientSound(sound: AmbientSound): void {
         disposeStudyAudio();
       }
     });
+  }
+}
+
+export async function setAmbientSoundChecked(sound: AmbientSound): Promise<boolean> {
+  if (sound === 'mute') {
+    setAmbientSound('mute');
+    return true;
+  }
+  setAmbientSound(sound);
+  const owner = engine;
+  if (!owner) return false;
+  if (owner.context.state === 'running') return true;
+  try {
+    await Promise.race([
+      owner.context.resume(),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 220)),
+    ]);
+    const running = engine?.context.state === 'running';
+    if (!running && engine === owner && owner.active?.sound === sound) {
+      disposeStudyAudio();
+    }
+    return running;
+  } catch {
+    return false;
   }
 }
 

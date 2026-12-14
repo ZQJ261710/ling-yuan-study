@@ -65,6 +65,24 @@ def initialize():
     DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
     with db() as c:
         c.executescript((ROOT / "app/schema.sql").read_text(encoding="utf-8"))
+        cols = {row[1] for row in c.execute("PRAGMA table_info(web_chat_messages)").fetchall()}
+        if "action" not in cols:
+            c.execute("ALTER TABLE web_chat_messages ADD COLUMN action TEXT NOT NULL DEFAULT ''")
+
+
+def owner_uids(cfg: dict | None = None) -> set[int]:
+    src = cfg if cfg is not None else settings()
+    raw = str(src.get("YUI_OWNER_UID") or "").strip()
+    ids: set[int] = set()
+    for part in raw.replace(";", ",").split(","):
+        clean = part.strip()
+        if clean.isdigit():
+            ids.add(int(clean))
+    return ids
+
+
+def is_owner_uid(uid: int, cfg: dict | None = None) -> bool:
+    return uid in owner_uids(cfg)
 
 
 async def password_digest(password, stored=None):
@@ -96,6 +114,12 @@ async def current_user(auth: HTTPAuthorizationCredentials | None = Depends(AUTH)
         except (jwt.InvalidTokenError, TypeError, ValueError, OverflowError):
             pass
     raise HTTPException(401, "登录已过期，请重新登录")
+
+
+async def require_owner(uid: int = Depends(current_user)) -> int:
+    if not is_owner_uid(uid):
+        raise HTTPException(403, "仅限主号访问中控台")
+    return uid
 
 
 def equal(left, right):
