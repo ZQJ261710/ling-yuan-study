@@ -210,6 +210,12 @@ body {
   mask-composite: intersect;
 }
 
+/* 装裱画框内的夜间暖调减光（保留锐利纸张裁切边，严禁在硬框内叠加发脏的黑灰羽化蒙版） */
+.plate-framed-night {
+  filter: brightness(0.84) sepia(0.11) contrast(1.03) saturate(0.94);
+  box-shadow: 0 0 0 1px rgba(246, 243, 235, 0.08);
+}
+
 .night-plate-halo {
   background: radial-gradient(
     68% 66% at 50% 42%,

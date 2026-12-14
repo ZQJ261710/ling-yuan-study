@@ -1001,7 +1001,7 @@ export default function App() {
         overDarkSection={overDarkSection}
         overHeroMedia={mode === 'companion' && overHeroMedia}
         focusDimmed={mode === 'scholar' && timerRunning && !menuOpen}
-        hidden={!uiRevealed || (mode === 'companion' && pureMode && overHeroMedia)}
+        hidden={!uiRevealed || (pureMode && (mode === 'scholar' ? activeSectionId === 'focus-stage' : overHeroMedia))}
         fullscreenSupported={fullscreenSupported}
         isFullscreen={isFullscreen}
         onChangeMode={handleChangeMode}

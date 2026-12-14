@@ -139,6 +139,18 @@ export default function FocusStageHero({
     };
   }, [pickerOpen, settingsOpen]);
 
+  // 纯净观画态按 Esc 退出（不抢占下拉/设置/抽屉弹窗自身的 Esc）
+  useEffect(() => {
+    if (!pureMode) return;
+    const onEscPure = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (pickerOpen || settingsOpen || document.querySelector('dialog[open]')) return;
+      onTogglePureMode();
+    };
+    window.addEventListener('keydown', onEscPure);
+    return () => window.removeEventListener('keydown', onEscPure);
+  }, [pureMode, pickerOpen, settingsOpen, onTogglePureMode]);
+
   const plate = HOME_PLATES.study;
   const isNight = timeOfDay === 'night';
   const schemeCfg = POMODORO_SCHEMES[scheme];
@@ -199,25 +211,41 @@ export default function FocusStageHero({
       ref={stageRef}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
-      className="relative grid min-h-[100dvh] w-full grid-cols-[minmax(0,1fr)] grid-rows-[var(--header-height)_minmax(0,1fr)_36px] overflow-hidden md:h-[100dvh] md:min-h-[700px]"
+      className={`relative grid min-h-[100dvh] w-full grid-cols-[minmax(0,1fr)] overflow-hidden md:h-[100dvh] md:min-h-[700px] ${
+        pureMode
+          ? 'grid-rows-[44px_minmax(0,1fr)_44px]'
+          : 'grid-rows-[var(--header-height)_minmax(0,1fr)_36px]'
+      }`}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
-        <div className="absolute inset-x-0 top-[var(--header-height)] h-px bg-hairline" />
-      </div>
+      {!pureMode && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
+          <div className="absolute inset-x-0 top-[var(--header-height)] h-px bg-hairline" />
+        </div>
+      )}
 
       <HeroKomorebiLayer timeOfDay={timeOfDay} />
 
       {/* Row 1：悬浮顶栏占位 */}
       <div aria-hidden="true" className="w-full" />
 
-      {/* Row 2：左 48% 博朗精密控制台 / 右 52% 博物馆装裱安静写字舞台 */}
-      <div className="relative z-20 mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[1580px] px-5 py-5 sm:px-8 md:px-10 md:py-5 lg:px-14 lg:py-6 xl:pr-40 2xl:pr-32">
-        <div className="grid h-full min-h-0 w-full min-w-0 grid-cols-1 gap-7 md:grid-cols-[minmax(0,48%)_minmax(0,52%)] md:gap-8 lg:gap-12">
-          {/* 左 48%：垂直居中紧密编组的 1→2→3 精密伴学控制台（按 80ms 错峰浮现） */}
+      {/* Row 2：左 48% 博朗精密控制台 / 右 52% 博物馆装裱安静写字舞台（纯净模式下全幅居中展示画作） */}
+      <div
+        className={`relative z-20 mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[1580px] px-5 py-5 sm:px-8 md:px-10 md:py-5 lg:px-14 lg:py-6 ${
+          pureMode ? '' : 'xl:pr-40 2xl:pr-32'
+        }`}
+      >
+        <div
+          className={`grid h-full min-h-0 w-full min-w-0 ${
+            pureMode
+              ? 'grid-cols-1 place-items-center'
+              : 'grid-cols-1 gap-7 md:grid-cols-[minmax(0,48%)_minmax(0,52%)] md:gap-8 lg:gap-12'
+          }`}
+        >
+          {/* 左 48%：垂直居中紧密编组的 1→2→3 精密伴学控制台（纯净模式下隐藏避免左半屏空洞） */}
           <div
             data-hero-panel="left"
-            className={`order-2 flex min-h-0 flex-col justify-center gap-6 transition-opacity duration-500 md:order-1 md:border-r md:border-hairline md:pr-8 lg:gap-7 lg:pr-11 ${
-              pureMode ? 'pointer-events-none opacity-0' : 'opacity-100'
+            className={`order-2 min-h-0 flex-col justify-center gap-6 transition-opacity duration-500 md:order-1 md:border-r md:border-hairline md:pr-8 lg:gap-7 lg:pr-11 ${
+              pureMode ? 'hidden' : 'flex opacity-100'
             }`}
           >
             {/* STEP 01 · 顶部凹陷纸槽输入/选择区（运行态 StandBy 柔和退潮，悬停/聚焦即刻唤醒） */}
@@ -772,14 +800,24 @@ export default function FocusStageHero({
           </div>
 
           {/* 右 52%：博物馆级无酸卡纸装裱 plate-study.png + 裁切十字 + 错位深钴蓝展签 + 3 层 rAF 视差 */}
-          <div className="order-1 flex min-h-0 flex-col items-center justify-center md:order-2 md:items-end">
-            <div className="relative flex max-h-full max-w-full flex-col items-center md:h-[90%] md:items-end">
+          <div
+            className={`flex min-h-0 flex-col items-center justify-center ${
+              pureMode ? 'h-full w-full' : 'order-1 md:order-2 md:items-end'
+            }`}
+          >
+            <div
+              className={`relative flex max-h-full max-w-full flex-col items-center ${
+                pureMode ? 'md:h-[88%] md:items-center' : 'md:h-[90%] md:items-end'
+              }`}
+            >
               <div className="relative flex min-h-0 flex-1 items-stretch justify-center">
                 {/* Layer 1：无酸卡纸装裱盒 */}
                 <div
                   ref={matRef}
                   data-hero-block="plate"
-                  className="museum-mat-card relative aspect-[4/5] w-[min(74vw,296px)] p-2.5 sm:w-[min(56vw,380px)] sm:p-3.5 md:h-full md:w-auto md:max-w-[calc(46vw-60px)] md:p-4"
+                  className={`museum-mat-card relative aspect-[4/5] w-[min(74vw,296px)] p-2.5 sm:w-[min(56vw,380px)] sm:p-3.5 md:h-full md:w-auto md:p-4 ${
+                    pureMode ? 'md:max-w-[min(76vw,640px)]' : 'md:max-w-[calc(46vw-60px)]'
+                  }`}
                   style={{ willChange: 'transform' }}
                 >
                   <CropCornerMarks />
@@ -820,7 +858,7 @@ export default function FocusStageHero({
                         loading="lazy"
                         decoding="async"
                         className={`h-full w-full select-none object-contain ${
-                          isNight ? 'plate-blend-night' : 'plate-blend-day-ivory'
+                          isNight ? 'plate-framed-night' : 'plate-blend-day-ivory'
                         }`}
                         draggable={false}
                       />
@@ -849,7 +887,11 @@ export default function FocusStageHero({
               </div>
 
               {/* 底部极轻操作角标（留足空间容纳探出展签下缘） */}
-              <div className="mt-5 flex w-full items-center justify-between gap-4 border-t border-hairline pt-2.5 text-[12px] tracking-[0.14em] md:justify-end">
+              <div
+                className={`mt-5 flex w-full items-center justify-between gap-4 border-t border-hairline pt-2.5 text-[12px] tracking-[0.14em] ${
+                  pureMode ? 'md:justify-center' : 'md:justify-end'
+                }`}
+              >
                 {!pureMode && (
                   <div
                     role="group"
@@ -874,7 +916,7 @@ export default function FocusStageHero({
                   </div>
                 )}
 
-                <div className="ml-auto flex items-center gap-4">
+                <div className={`flex items-center gap-4 ${pureMode ? '' : 'ml-auto'}`}>
                   <span className="hidden font-mono text-[11.5px] uppercase tracking-[0.14em] text-ink-muted md:inline">
                     {plate.caption}
                   </span>
@@ -895,11 +937,15 @@ export default function FocusStageHero({
         </div>
       </div>
 
-      {/* Row 3：清晰可读的静态 36px 底部状态栏（运行态柔和退潮，悬停清晰） */}
+      {/* Row 3：清晰可读的静态 36px 底部状态栏（运行态柔和退潮，悬停清晰；纯净模式下隐藏） */}
       <div
         data-hero-block="bottom-bar"
         className={`relative z-20 flex h-[36px] w-full min-w-0 items-center overflow-hidden border-t border-hairline bg-paper-card px-4 transition-opacity duration-500 sm:px-8 md:px-10 lg:px-14 ${
-          running ? 'opacity-[0.22] hover:opacity-100' : 'opacity-100'
+          pureMode
+            ? 'pointer-events-none opacity-0'
+            : running
+              ? 'opacity-[0.22] hover:opacity-100'
+              : 'opacity-100'
         }`}
       >
         <div className="mx-auto flex w-full min-w-0 max-w-[1580px] items-center justify-between gap-3 text-[12px] tracking-[0.08em] text-ink-secondary sm:gap-4 sm:tracking-[0.14em]">
