@@ -314,7 +314,7 @@ export default function WorkbenchSection({
                 </p>
                 <p
                   className="mt-1 font-display text-3xl font-light text-ink"
-                  style={{ fontVariantNumeric: 'tabular-nums' }}
+                  style={{ fontVariantNumeric: 'lining-nums tabular-nums', fontFeatureSettings: '"lnum" 1, "tnum" 1' }}
                 >
                   {String(stats.sessions).padStart(2, '0')}
                 </p>
@@ -327,7 +327,7 @@ export default function WorkbenchSection({
                 </p>
                 <p
                   className="mt-1 font-display text-3xl font-light text-ink"
-                  style={{ fontVariantNumeric: 'tabular-nums' }}
+                  style={{ fontVariantNumeric: 'lining-nums tabular-nums', fontFeatureSettings: '"lnum" 1, "tnum" 1' }}
                 >
                   {String(stats.totalMinutes).padStart(2, '0')}
                 </p>

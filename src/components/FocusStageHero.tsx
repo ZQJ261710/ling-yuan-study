@@ -410,7 +410,7 @@ export default function FocusStageHero({
               </AnimatePresence>
             </motion.div>
 
-            {/* STEP 02 · 雕塑感巨型倒计时（运行态 StandBy 级弹簧液态放大并轻盈聚焦） */}
+            {/* STEP 02 · 雕塑感巨型倒计时（运行态仅对数字本身做 StandBy 弹簧放大，防止顶部档位指示块与进度条被缩放撑歪） */}
             <motion.div
               data-hero-block="focus-timer"
               data-standby-active={running ? 'true' : 'false'}
@@ -418,10 +418,9 @@ export default function FocusStageHero({
               animate={{
                 opacity: 1,
                 y: running && !reducedMotion ? -4 : 0,
-                scale: running && !reducedMotion ? 1.055 : 1,
               }}
               transition={{ type: 'spring', stiffness: 200, damping: 27 }}
-              className="origin-left py-1 will-change-transform"
+              className="py-1"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -470,14 +469,20 @@ export default function FocusStageHero({
                   </span>
                 </div>
 
-                {/* 带滑动阻尼指示块的分段档位切换 */}
+                {/* 确定性纯 CSS 等分滑动档位切换（避免 Framer Motion layoutId 在父级变换下错位） */}
                 <div
                   role="group"
                   aria-label="番茄钟档位"
-                  className={`relative inline-flex border border-hairline-strong bg-paper-inset transition-opacity duration-300 ${
+                  className={`relative grid grid-cols-2 overflow-hidden border border-hairline-strong bg-paper-inset transition-opacity duration-300 ${
                     running ? 'opacity-[0.65] hover:opacity-100' : 'opacity-100'
                   }`}
                 >
+                  <span
+                    aria-hidden="true"
+                    data-scheme-indicator="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-ink transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                    style={{ transform: scheme === '50-10' ? 'translateX(100%)' : 'translateX(0%)' }}
+                  />
                   {(['25-5', '50-10'] as PomodoroSchemeKey[]).map((key, idx) => {
                     const active = scheme === key;
                     return (
@@ -486,19 +491,12 @@ export default function FocusStageHero({
                         type="button"
                         onClick={() => onSelectScheme(key)}
                         aria-pressed={active}
-                        className={`relative z-10 whitespace-nowrap px-3.5 py-1.5 font-mono text-[12px] tracking-[0.06em] transition-colors ${
+                        className={`relative z-10 whitespace-nowrap px-3.5 py-1.5 text-center font-mono text-[12px] tracking-[0.06em] transition-colors ${
                           idx > 0 ? 'border-l border-hairline-strong' : ''
                         } ${
                           active ? 'font-medium text-canvas' : 'text-ink-secondary hover:text-ink'
                         }`}
                       >
-                        {active && (
-                          <motion.span
-                            layoutId="pomodoro-scheme-pill"
-                            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                            className="absolute inset-0 -z-10 bg-ink"
-                          />
-                        )}
                         {POMODORO_SCHEMES[key].label}
                       </button>
                     );
@@ -506,20 +504,25 @@ export default function FocusStageHero({
                 </div>
               </div>
 
-              {/* 超巨型杂志封面级 Cormorant Garamond 倒计时（-0.03em 负字距） */}
-              <div
-                className="mt-3 select-none font-display font-normal leading-[0.94] text-ink"
+              {/* 超巨型杂志封面级 Cormorant Garamond 等高对齐倒计时（lnum + tnum 避免 3/4/5/7/9 下沉碰进度条） */}
+              <motion.div
+                data-clock-numerals="true"
+                initial={false}
+                animate={{ scale: running && !reducedMotion ? 1.055 : 1 }}
+                transition={{ type: 'spring', stiffness: 200, damping: 27 }}
+                className="mt-3 origin-left select-none font-display font-normal leading-[1] text-ink will-change-transform"
                 style={{
                   fontSize: 'clamp(4.6rem, min(8.8vw, 15vh), 9rem)',
                   letterSpacing: '-0.03em',
-                  fontVariantNumeric: 'tabular-nums',
+                  fontVariantNumeric: 'lining-nums tabular-nums',
+                  fontFeatureSettings: '"lnum" 1, "tnum" 1',
                 }}
               >
                 {formatPomodoroClock(secondsLeft)}
-              </div>
+              </motion.div>
 
               {/* 博朗精密刻度进度轨 */}
-              <div className="mt-4">
+              <div data-focus-progress-rail="true" className="mt-5">
                 <div className="relative h-[4px] w-full bg-paper-inset">
                   <div
                     className="h-full transition-transform duration-500 ease-out"

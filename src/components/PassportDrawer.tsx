@@ -101,7 +101,12 @@ export default function PassportDrawer({ cloud }: { cloud: StudyCloud }) {
               {[['累计专注 · 分钟', space.totals.total_minutes], ['连续专注 · 天', space.totals.streak]].map(([label, count]) => (
                 <div key={label} className="last:border-l last:border-hairline last:pl-5">
                   <dt className="text-xs tracking-wider text-ink-muted">{label}</dt>
-                  <dd className="mt-2 font-display text-4xl">{count}</dd>
+                  <dd
+                    className="mt-2 font-display text-4xl"
+                    style={{ fontVariantNumeric: 'lining-nums tabular-nums', fontFeatureSettings: '"lnum" 1, "tnum" 1' }}
+                  >
+                    {count}
+                  </dd>
                 </div>
               ))}
             </dl>

@@ -148,7 +148,8 @@ export default function ImmersiveFocusOverlay({
                 className="mt-5 select-none font-display font-light leading-none tracking-[0.04em] text-ink"
                 style={{
                   fontSize: 'clamp(4.5rem, 10.5vw, 9.2rem)',
-                  fontVariantNumeric: 'tabular-nums',
+                  fontVariantNumeric: 'lining-nums tabular-nums',
+                  fontFeatureSettings: '"lnum" 1, "tnum" 1',
                 }}
               >
                 {formatPomodoroClock(secondsLeft)}
