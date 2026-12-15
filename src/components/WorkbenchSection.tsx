@@ -18,6 +18,9 @@ import ScrollReveal from './ScrollReveal';
 interface WorkbenchSectionProps {
   userNickname?: string;
   chatStorageKey: string;
+  messages?: WebChatMessage[];
+  onMessagesChange?: (updater: (prev: WebChatMessage[]) => WebChatMessage[]) => void;
+  incomingPushVersion?: number;
   onBreakdown?: (task: DeskTask) => Promise<string[] | undefined>;
   onChat?: (prompt: string) => Promise<CloudChatReply | undefined>;
   onLoadChatHistory?: (limit?: number) => Promise<WebChatMessage[] | null>;
@@ -111,6 +114,9 @@ function metaTagLabel(metaTag?: WebChatMessage['metaTag']): string {
   if (metaTag === 'breakdown') return '任务拆解';
   if (metaTag === 'task_updated') return '已同步待办';
   if (metaTag === 'ui_synced') return '已同步书房';
+  if (metaTag === 'proactive') return '主动搭话';
+  if (metaTag === 'reminder') return '提醒';
+  if (metaTag === 'mutter') return '轻语';
   if (metaTag === 'fallback') return '本地回退';
   return '';
 }
@@ -123,6 +129,9 @@ function metaTagLabel(metaTag?: WebChatMessage['metaTag']): string {
 export default function WorkbenchSection({
   userNickname,
   chatStorageKey,
+  messages: controlledMessages,
+  onMessagesChange,
+  incomingPushVersion = 0,
   onBreakdown,
   onChat,
   onLoadChatHistory,
@@ -137,18 +146,41 @@ export default function WorkbenchSection({
   onBindTask,
   onRemoveTask,
 }: WorkbenchSectionProps) {
+  const isControlled =
+    Array.isArray(controlledMessages) && typeof onMessagesChange === 'function';
   const [newTaskText, setNewTaskText] = useState('');
   const [copiedTplId, setCopiedTplId] = useState<string | null>(null);
   const [expandedTplId, setExpandedTplId] = useState<string>('');
 
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState<'task' | 'question' | null>(null);
-  const [messages, setMessages] = useState<WebChatMessage[]>(() => readLocalChat(chatStorageKey));
+  const [internalMessages, setInternalMessages] = useState<WebChatMessage[]>(() =>
+    readLocalChat(chatStorageKey)
+  );
+  const messages = isControlled ? controlledMessages : internalMessages;
   const [confirmClear, setConfirmClear] = useState(false);
+  const [hasUnseenBelow, setHasUnseenBelow] = useState(false);
 
   const chatListRef = useRef<HTMLDivElement>(null);
   const hasLocalInteractionRef = useRef(false);
   const clearTimerRef = useRef<number | null>(null);
+  const isNearBottomRef = useRef(true);
+  const prevIncomingVersionRef = useRef(incomingPushVersion);
+
+  const setMessagesList = useCallback(
+    (updater: (prev: WebChatMessage[]) => WebChatMessage[]) => {
+      if (onMessagesChange) {
+        onMessagesChange(updater);
+      } else {
+        setInternalMessages((prev) => {
+          const next = updater(prev).slice(-100);
+          writeLocalChat(chatStorageKey, next);
+          return next;
+        });
+      }
+    },
+    [chatStorageKey, onMessagesChange]
+  );
 
   const activeTask = tasks.find((t) => t.id === activeTaskId) ?? tasks.find((t) => !t.done) ?? null;
   const completedCount = tasks.filter((t) => t.done).length;
@@ -166,17 +198,26 @@ export default function WorkbenchSection({
     });
   }, []);
 
-  // 登录后拉取云端最近 40 条网页对话历史；未登录或离线则保留本机缓存
+  const handleChatScroll = useCallback(() => {
+    const el = chatListRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 48;
+    isNearBottomRef.current = nearBottom;
+    if (nearBottom) {
+      setHasUnseenBelow(false);
+    }
+  }, []);
+
+  // 登录后拉取云端最近 40 条网页对话历史；未登录或离线则保留本机缓存（受控模式下仅挂载定位到底部）
   useEffect(() => {
     let cancelled = false;
     if (messages.length > 0) {
       scrollChatToBottom(false);
     }
-    if (!onLoadChatHistory) return;
+    if (isControlled || !onLoadChatHistory) return;
     void onLoadChatHistory(40).then((remote) => {
       if (cancelled || hasLocalInteractionRef.current || remote === null) return;
-      setMessages(remote);
-      writeLocalChat(chatStorageKey, remote);
+      setMessagesList(() => remote);
       scrollChatToBottom(false);
       const lastAssistant = [...remote].reverse().find((m) => m.role === 'assistant');
       if (lastAssistant?.action && onSyncLatestAction) {
@@ -187,7 +228,23 @@ export default function WorkbenchSection({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onLoadChatHistory, chatStorageKey]);
+  }, [isControlled, onLoadChatHistory, chatStorageKey]);
+
+  // 后台主动推送到达时：接近底部则顺滑滚到底部，否则保留当前阅读位置并提示新消息
+  useEffect(() => {
+    if (incomingPushVersion === prevIncomingVersionRef.current) return;
+    prevIncomingVersionRef.current = incomingPushVersion;
+    const el = chatListRef.current;
+    const nearBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight <= 48;
+    if (nearBottom) {
+      isNearBottomRef.current = true;
+      setHasUnseenBelow(false);
+      scrollChatToBottom(true);
+    } else {
+      isNearBottomRef.current = false;
+      setHasUnseenBelow(true);
+    }
+  }, [incomingPushVersion, scrollChatToBottom]);
 
   // 清理二次确认计时器
   useEffect(() => {
@@ -199,14 +256,12 @@ export default function WorkbenchSection({
   const appendMessages = useCallback(
     (incoming: WebChatMessage[]) => {
       hasLocalInteractionRef.current = true;
-      setMessages((prev) => {
-        const next = [...prev, ...incoming].slice(-100);
-        writeLocalChat(chatStorageKey, next);
-        return next;
-      });
+      isNearBottomRef.current = true;
+      setHasUnseenBelow(false);
+      setMessagesList((prev) => [...prev, ...incoming].slice(-100));
       scrollChatToBottom(true);
     },
-    [chatStorageKey, scrollChatToBottom]
+    [scrollChatToBottom, setMessagesList]
   );
 
   const handleAddTask = (e: React.FormEvent) => {
@@ -257,9 +312,10 @@ export default function WorkbenchSection({
     if (!cleaned || loading) return;
     setConfirmClear(false);
     setQuestion('');
+    const optimisticUserId = `u-${recordId()}`;
     appendMessages([
       {
-        id: `u-${recordId()}`,
+        id: optimisticUserId,
         role: 'user',
         content: cleaned,
         metaTag: '',
@@ -270,6 +326,16 @@ export default function WorkbenchSection({
     try {
       const cloudReply = await onChat?.(cleaned);
       if (cloudReply) {
+        if (typeof cloudReply.userMessageId === 'number') {
+          const srvUserId = cloudReply.userMessageId;
+          setMessagesList((prev) =>
+            prev.map((m) =>
+              m.id === optimisticUserId
+                ? { ...m, id: `srv-${srvUserId}`, serverId: srvUserId }
+                : m
+            )
+          );
+        }
         const metaTag: WebChatMessage['metaTag'] = cloudReply.tasksChanged
           ? 'task_updated'
           : cloudReply.uiActions.length > 0
@@ -277,7 +343,11 @@ export default function WorkbenchSection({
             : '';
         appendMessages([
           {
-            id: `a-${recordId()}`,
+            id:
+              typeof cloudReply.assistantMessageId === 'number'
+                ? `srv-${cloudReply.assistantMessageId}`
+                : `a-${recordId()}`,
+            serverId: cloudReply.assistantMessageId,
             role: 'assistant',
             content: cloudReply.text,
             metaTag,
@@ -325,8 +395,10 @@ export default function WorkbenchSection({
       clearTimerRef.current = null;
     }
     setConfirmClear(false);
+    setHasUnseenBelow(false);
+    isNearBottomRef.current = true;
     hasLocalInteractionRef.current = true;
-    setMessages([]);
+    setMessagesList(() => []);
     writeLocalChat(chatStorageKey, []);
     if (onClearChatHistory) {
       await onClearChatHistory();
@@ -527,6 +599,7 @@ export default function WorkbenchSection({
               data-workbench-chat-list="true"
               data-lenis-prevent=""
               onWheel={handleChatWheel}
+              onScroll={handleChatScroll}
               role="log"
               aria-live="polite"
               aria-label="与零源的多轮对谈记录"
@@ -614,6 +687,7 @@ export default function WorkbenchSection({
                   <article
                     key={msg.id}
                     data-chat-role="assistant"
+                    data-chat-meta={msg.metaTag || ''}
                     data-chat-action={actionKey}
                     style={borderColorStyle}
                     className="border-l-2 py-0.5 pl-3.5"
@@ -689,6 +763,21 @@ export default function WorkbenchSection({
                 </div>
               )}
             </div>
+
+            {hasUnseenBelow && (
+              <button
+                type="button"
+                data-chat-new-notice="true"
+                onClick={() => {
+                  isNearBottomRef.current = true;
+                  setHasUnseenBelow(false);
+                  scrollChatToBottom(true);
+                }}
+                className="flex w-full items-center justify-center border-t border-hairline bg-paper-inset py-1.5 font-mono text-[11px] tracking-[0.14em] text-cobalt transition-colors hover:bg-cobalt hover:text-canvas"
+              >
+                ↓ 零源刚发来新消息
+              </button>
+            )}
 
             {/* 底栏：锚定输入区（自上而下阅读与输入动线，发送期间防重复提交） */}
             <form

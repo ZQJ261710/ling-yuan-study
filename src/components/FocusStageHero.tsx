@@ -57,6 +57,7 @@ interface FocusStageHeroProps extends PomodoroControllerProps {
   lingyuanEmotion?: EmotionSnapshot | null;
   timeOfDay: TimeOfDay;
   pureMode: boolean;
+  workbenchUnread?: boolean;
   onTogglePureMode: () => void;
   onChangeMode: (mode: StudyMode) => void;
   onScrollToWorkbench: () => void;
@@ -75,6 +76,7 @@ export default function FocusStageHero({
   lingyuanEmotion = null,
   timeOfDay,
   pureMode,
+  workbenchUnread = false,
   scheme,
   phase,
   cycleCompleted,
@@ -1003,6 +1005,15 @@ export default function FocusStageHero({
               ↓
             </span>
             <span>向下查看任务清单与专注账本</span>
+            {workbenchUnread && (
+              <span
+                data-unread-dot="focus-bar"
+                className="inline-flex items-center gap-1 font-mono text-[10.5px] tracking-[0.1em] text-cobalt"
+              >
+                <span className="inline-block h-1.5 w-1.5 rotate-45 bg-cobalt" aria-hidden="true" />
+                新消息
+              </span>
+            )}
           </button>
         </div>
       </div>

@@ -78,9 +78,18 @@ export type ClientCommand =
     };
 export interface WebChatMessage {
   id: string;
+  serverId?: number;
   role: 'user' | 'assistant';
   content: string;
-  metaTag?: '' | 'breakdown' | 'fallback' | 'task_updated' | 'ui_synced';
+  metaTag?:
+    | ''
+    | 'breakdown'
+    | 'fallback'
+    | 'task_updated'
+    | 'ui_synced'
+    | 'proactive'
+    | 'reminder'
+    | 'mutter';
   action?: LingyuanAction;
   taskActions?: string[];
   uiActions?: string[];
@@ -94,6 +103,8 @@ export interface CloudChatReply {
   taskActions: string[];
   clientCommands: ClientCommand[];
   uiActions: string[];
+  userMessageId?: number;
+  assistantMessageId?: number;
 }
 export interface OwnerKernelOverview {
   ok: boolean;

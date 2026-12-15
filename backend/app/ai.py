@@ -98,23 +98,33 @@ def format_call_name(raw_name: str | None) -> str:
 
 
 def _append_web_chat(
-    uid: int, entries: list[tuple[str, str, str] | tuple[str, str, str, str]]
-) -> None:
+    uid: int,
+    entries: list[
+        tuple[str, str, str] | tuple[str, str, str, str] | tuple[str, str, str, str, str]
+    ],
+) -> list[int]:
     if not entries:
-        return
+        return []
     ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    inserted_ids: list[int] = []
     with db(True) as c:
         for item in entries:
-            if len(item) == 4:
+            if len(item) == 5:
+                role, content, meta_tag, action, source_event_id = item
+            elif len(item) == 4:
                 role, content, meta_tag, action = item
+                source_event_id = ""
             else:
                 role, content, meta_tag = item
                 action = ""
-            c.execute(
-                """INSERT INTO web_chat_messages(user_id, role, content, meta_tag, action, created_at)
-                   VALUES(?, ?, ?, ?, ?, ?)""",
-                (uid, role, content, meta_tag, action, ts),
+                source_event_id = ""
+            cur = c.execute(
+                """INSERT INTO web_chat_messages(
+                       user_id, role, content, meta_tag, action, source_event_id, created_at
+                   ) VALUES(?, ?, ?, ?, ?, ?, ?)""",
+                (uid, role, content, meta_tag, action, source_event_id, ts),
             )
+            inserted_ids.append(int(cur.lastrowid))
         c.execute(
             """DELETE FROM web_chat_messages
                WHERE user_id=? AND id NOT IN (
@@ -122,6 +132,7 @@ def _append_web_chat(
                )""",
             (uid, uid),
         )
+    return inserted_ids
 
 
 @router.get("/memory")
@@ -395,7 +406,7 @@ async def chat(uid: User, body: Chat):
             buf = CHAT_HISTORY.setdefault(uid, deque(maxlen=12))
             buf.append({"role": "user", "content": body.prompt})
             buf.append({"role": "assistant", "content": yui_reply})
-            _append_web_chat(
+            msg_ids = _append_web_chat(
                 uid,
                 [("user", body.prompt, "", ""), ("assistant", yui_reply, meta_tag, action)],
             )
@@ -408,6 +419,8 @@ async def chat(uid: User, body: Chat):
                 "task_actions": recorded.task_actions,
                 "client_commands": recorded.client_commands,
                 "ui_actions": recorded.ui_actions,
+                "user_message_id": msg_ids[0] if len(msg_ids) > 0 else None,
+                "assistant_message_id": msg_ids[1] if len(msg_ids) > 1 else None,
             }
 
     text, source = await generate(
@@ -421,11 +434,12 @@ async def chat(uid: User, body: Chat):
         history=history,
         reserved=reserved,
     )
+    msg_ids: list[int] = []
     if source == "llm":
         buf = CHAT_HISTORY.setdefault(uid, deque(maxlen=12))
         buf.append({"role": "user", "content": body.prompt})
         buf.append({"role": "assistant", "content": text})
-        _append_web_chat(
+        msg_ids = _append_web_chat(
             uid,
             [("user", body.prompt, "", ""), ("assistant", text, "", "neutral")],
         )
@@ -438,12 +452,27 @@ async def chat(uid: User, body: Chat):
         "task_actions": [],
         "client_commands": [],
         "ui_actions": [],
+        "user_message_id": msg_ids[0] if len(msg_ids) > 0 else None,
+        "assistant_message_id": msg_ids[1] if len(msg_ids) > 1 else None,
     }
 
 
 @router.get("/ai/chat/history")
-async def chat_history(uid: User, limit: Annotated[int, Query(ge=1, le=100)] = 40):
+async def chat_history(
+    uid: User,
+    limit: Annotated[int, Query(ge=1, le=100)] = 40,
+    after_id: Annotated[int | None, Query(ge=0)] = None,
+):
     with db() as c:
+        if after_id is not None:
+            rows = c.execute(
+                """SELECT id, role, content, meta_tag, action, created_at
+                   FROM web_chat_messages
+                   WHERE user_id=? AND id > ?
+                   ORDER BY id ASC LIMIT ?""",
+                (uid, after_id, limit),
+            ).fetchall()
+            return {"messages": [dict(r) for r in rows]}
         rows = c.execute(
             """SELECT id, role, content, meta_tag, action, created_at
                FROM web_chat_messages
@@ -534,8 +563,12 @@ async def breakdown(uid: User, body: Breakdown):
         f"围绕「{body.title}」按三步拆开：\n"
         + "\n".join(f"{i + 1}. {step}" for i, step in enumerate(steps))
     )
-    _append_web_chat(uid, [("assistant", breakdown_text, "breakdown")])
-    return {"substeps": steps, "source": source}
+    bd_ids = _append_web_chat(uid, [("assistant", breakdown_text, "breakdown")])
+    return {
+        "substeps": steps,
+        "source": source,
+        "message_id": bd_ids[0] if bd_ids else None,
+    }
 
 
 def remember(uid, entry, revision):

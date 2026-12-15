@@ -68,6 +68,9 @@ def initialize():
         cols = {row[1] for row in c.execute("PRAGMA table_info(web_chat_messages)").fetchall()}
         if "action" not in cols:
             c.execute("ALTER TABLE web_chat_messages ADD COLUMN action TEXT NOT NULL DEFAULT ''")
+        if "source_event_id" not in cols:
+            c.execute("ALTER TABLE web_chat_messages ADD COLUMN source_event_id TEXT NOT NULL DEFAULT ''")
+        c.execute("CREATE INDEX IF NOT EXISTS web_chat_by_event ON web_chat_messages(user_id, source_event_id)")
 
 
 def owner_uids(cfg: dict | None = None) -> set[int]:

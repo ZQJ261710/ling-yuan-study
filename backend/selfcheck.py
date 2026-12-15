@@ -75,6 +75,7 @@ class MockYuiKernel:
         self.url = f"http://127.0.0.1:{self.port}"
         self.registered_caps: dict[str, list[dict]] = {}
         self.ws_conns: dict[str, WebSocket] = {}
+        self.ws_topics: dict[str, list[str]] = {}
         self.reg_events: dict[str, asyncio.Event] = {}
         self.pong_events: dict[str, asyncio.Event] = {}
         self.pending_rpcs: dict[str, asyncio.Future] = {}
@@ -252,6 +253,8 @@ class MockYuiKernel:
                 return
             await websocket.accept()
             user_id = (websocket.query_params.get("user_id") or "owner").strip()
+            raw_topics = (websocket.query_params.get("topics") or "").strip()
+            self.ws_topics[user_id] = [t.strip() for t in raw_topics.split(",") if t.strip()]
             self.ws_conns[user_id] = websocket
             self.reg_events.setdefault(user_id, asyncio.Event())
             self.pong_events.setdefault(user_id, asyncio.Event())
@@ -401,6 +404,16 @@ class MockYuiKernel:
                 return {"ok": True, "reply": "B 的待办也同步好啦。"}
 
             return {"ok": True, "reply": "收到。"}
+
+        @app.post("/mock/push")
+        async def push_endpoint(request: Request):
+            body = await request.json()
+            user_id = str(body.get("user_id") or "owner").strip()
+            ws = self.ws_conns.get(user_id)
+            if ws is None:
+                raise HTTPException(404, f"ws offline for {user_id}")
+            await ws.send_json(body["frame"])
+            return {"ok": True}
 
         return app
 
@@ -591,9 +604,89 @@ def check(client, config):
 
         hist_a_ws = call("/ai/chat/history?limit=10", token=a)["messages"]
         assert hist_a_ws[-1]["meta_tag"] == "task_updated" and hist_a_ws[-1]["action"] == "happy", hist_a_ws[-1]
+        assert isinstance(res_a.get("user_message_id"), int) and isinstance(res_a.get("assistant_message_id"), int), res_a
+        assert hist_a_ws[-1]["id"] == res_a["assistant_message_id"], (hist_a_ws[-1], res_a)
+
+        assert yui_mock.ws_topics.get("owner") == [
+            "device_invoke",
+            "proactive_message",
+            "reminder_fired",
+            "sleep_mutter",
+        ], yui_mock.ws_topics
+
+        last_id_before_push = hist_a_ws[-1]["id"]
+        with httpx.Client(timeout=5, trust_env=False) as mcli:
+            for frame in [
+                {
+                    "type": "proactive_message",
+                    "event_id": "ev-pro-1",
+                    "user_id": "owner",
+                    "payload": {
+                        "reply": "爸爸，写完这段先休息五分钟吧？",
+                        "action": "happy",
+                        "message_id": 501,
+                    },
+                },
+                {
+                    "type": "proactive_message",
+                    "event_id": "ev-pro-1",
+                    "user_id": "owner",
+                    "payload": {
+                        "reply": "爸爸，写完这段先休息五分钟吧？",
+                        "action": "happy",
+                        "message_id": 501,
+                    },
+                },
+                {
+                    "type": "proactive_message",
+                    "event_id": "ev-pro-1-new",
+                    "user_id": "owner",
+                    "payload": {
+                        "reply": "爸爸，写完这段先休息五分钟吧？",
+                        "action": "happy",
+                        "message_id": 502,
+                    },
+                },
+                {
+                    "type": "reminder_fired",
+                    "event_id": "ev-rem-1",
+                    "user_id": "owner",
+                    "payload": {
+                        "reply": "到点啦，记得起来倒杯温水。",
+                        "action": "surprised",
+                        "message_id": 503,
+                    },
+                },
+                {
+                    "type": "sleep_mutter",
+                    "event_id": "ev-mut-1",
+                    "user_id": "owner",
+                    "payload": {
+                        "reply": "嗯……垂耳兔先抱着睡……",
+                        "action": "sleep",
+                    },
+                },
+            ]:
+                pr = mcli.post(f"{yui_mock.url}/mock/push", json={"user_id": "owner", "frame": frame})
+                assert pr.status_code == 200, pr.text
+
+        pushed_rows = []
+        for _ in range(40):
+            pushed_rows = call(f"/ai/chat/history?after_id={last_id_before_push}", token=a)["messages"]
+            if len(pushed_rows) >= 3:
+                break
+            time.sleep(0.05)
+
+        assert len(pushed_rows) == 3, f"expected 3 deduplicated pushes, got {pushed_rows}"
+        assert [r["id"] for r in pushed_rows] == sorted(r["id"] for r in pushed_rows)
+        assert [r["meta_tag"] for r in pushed_rows] == ["proactive", "reminder", "mutter"], pushed_rows
+        assert [r["action"] for r in pushed_rows] == ["happy", "surprised", "sleep"], pushed_rows
+        assert call(f"/ai/chat/history?after_id={pushed_rows[-1]['id']}", token=a)["messages"] == []
 
         res_b = call("/ai/chat", {"prompt": "查看我的待办并加一条 B 的任务"}, b)
         assert res_b["source"] == "llm" and res_b["tasks_changed"] is True, res_b
+        hist_b_all = call("/ai/chat/history?limit=40", token=b)["messages"]
+        assert not any(m["meta_tag"] in {"proactive", "reminder", "mutter"} for m in hist_b_all), hist_b_all
         tasks_b = call("/tasks", token=b)
         by_title_b = {t["title"]: t for t in tasks_b}
         assert "B的新任务" in by_title_b and "第二条待办" not in by_title_b

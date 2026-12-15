@@ -305,6 +305,8 @@ export function useStudyCloud(scholar: boolean) {
         task_actions?: string[];
         client_commands?: ClientCommand[];
         ui_actions?: string[];
+        user_message_id?: number | null;
+        assistant_message_id?: number | null;
       }>('/ai/chat', auth.access_token, { prompt });
       if (owner.current === auth && reply.source === 'llm' && typeof reply.text === 'string') {
         const tasksChanged = !!reply.tasks_changed;
@@ -326,6 +328,10 @@ export function useStudyCloud(scholar: boolean) {
           taskActions,
           clientCommands,
           uiActions,
+          userMessageId:
+            typeof reply.user_message_id === 'number' ? reply.user_message_id : undefined,
+          assistantMessageId:
+            typeof reply.assistant_message_id === 'number' ? reply.assistant_message_id : undefined,
         };
       }
     } catch (error) {
@@ -333,40 +339,51 @@ export function useStudyCloud(scholar: boolean) {
     }
   }, [fail, flush]);
 
-  const loadChatHistory = useCallback(async (limit = 40): Promise<WebChatMessage[] | null> => {
-    const auth = owner.current;
-    if (!auth) return null;
-    try {
-      const data = await api<{
-        messages: Array<{
-          id: number;
-          role: 'user' | 'assistant';
-          content: string;
-          meta_tag?: string;
-          action?: string;
-          created_at: string;
-        }>;
-      }>(`/ai/chat/history?limit=${limit}`, auth.access_token);
-      if (owner.current !== auth || !Array.isArray(data.messages)) return null;
-      return data.messages.map((m) => ({
-        id: `srv-${m.id}`,
-        role: m.role === 'user' ? 'user' : 'assistant',
-        content: m.content,
-        metaTag:
-          m.meta_tag === 'breakdown' ||
-          m.meta_tag === 'fallback' ||
-          m.meta_tag === 'task_updated' ||
-          m.meta_tag === 'ui_synced'
-            ? m.meta_tag
-            : '',
-        action: m.role === 'assistant' ? normalizeLingyuanAction(m.action) : undefined,
-        createdAt: m.created_at,
-      }));
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 401) fail(auth, error);
-      return null;
-    }
-  }, [fail]);
+  const loadChatHistory = useCallback(
+    async (limit = 40, afterId?: number): Promise<WebChatMessage[] | null> => {
+      const auth = owner.current;
+      if (!auth) return null;
+      try {
+        const query =
+          typeof afterId === 'number' && Number.isFinite(afterId)
+            ? `/ai/chat/history?limit=${limit}&after_id=${Math.max(0, Math.floor(afterId))}`
+            : `/ai/chat/history?limit=${limit}`;
+        const data = await api<{
+          messages: Array<{
+            id: number;
+            role: 'user' | 'assistant';
+            content: string;
+            meta_tag?: string;
+            action?: string;
+            created_at: string;
+          }>;
+        }>(query, auth.access_token);
+        if (owner.current !== auth || !Array.isArray(data.messages)) return null;
+        return data.messages.map((m) => ({
+          id: `srv-${m.id}`,
+          serverId: m.id,
+          role: m.role === 'user' ? 'user' : 'assistant',
+          content: m.content,
+          metaTag:
+            m.meta_tag === 'breakdown' ||
+            m.meta_tag === 'fallback' ||
+            m.meta_tag === 'task_updated' ||
+            m.meta_tag === 'ui_synced' ||
+            m.meta_tag === 'proactive' ||
+            m.meta_tag === 'reminder' ||
+            m.meta_tag === 'mutter'
+              ? m.meta_tag
+              : '',
+          action: m.role === 'assistant' ? normalizeLingyuanAction(m.action) : undefined,
+          createdAt: m.created_at,
+        }));
+      } catch (error) {
+        if (error instanceof CloudError && error.status === 401) fail(auth, error);
+        return null;
+      }
+    },
+    [fail]
+  );
 
   const clearChatHistory = useCallback(async (): Promise<boolean> => {
     const auth = owner.current;

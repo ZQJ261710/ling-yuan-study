@@ -5,6 +5,7 @@ import {
   type ClientCommand,
   type EmotionSnapshot,
   type Preferences,
+  type WebChatMessage,
 } from './utils/studyCloud';
 import type { LingyuanAction } from './utils/emotionPresentation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -71,6 +72,113 @@ const SecretLetterModal = lazy(() => import('./components/SecretLetterModal'));
 const DAD_NOTES_STORAGE_KEY = 'lingyuan_dad_notes_v1';
 const PassportDrawer = lazy(() => import('./components/PassportDrawer'));
 const DEFAULT_PAGE_TITLE = 'LING YUAN — 零源的书房';
+const MAX_LOCAL_CHAT_MESSAGES = 30;
+const CHAT_POLL_INTERVAL_MS = 18000;
+const CHAT_WAKE_THROTTLE_MS = 2500;
+
+function extractServerId(msg: WebChatMessage): number {
+  if (typeof msg.serverId === 'number' && Number.isFinite(msg.serverId)) {
+    return msg.serverId;
+  }
+  const match = /^srv-(\d+)$/.exec(msg.id);
+  return match ? Number(match[1]) : 0;
+}
+
+function readLocalChatMessages(storageKey: string): WebChatMessage[] {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (m): m is WebChatMessage =>
+          Boolean(m) &&
+          typeof m.id === 'string' &&
+          (m.role === 'user' || m.role === 'assistant') &&
+          typeof m.content === 'string'
+      )
+      .slice(-MAX_LOCAL_CHAT_MESSAGES);
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalChatMessages(storageKey: string, list: WebChatMessage[]): void {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(list.slice(-MAX_LOCAL_CHAT_MESSAGES)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function mergeServerChatMessages(
+  prev: WebChatMessage[],
+  incoming: WebChatMessage[]
+): { next: WebChatMessage[]; addedAssistant: WebChatMessage[]; maxServerId: number } {
+  const result = [...prev];
+  const seenIds = new Set(prev.map((m) => m.id));
+  const seenServerIds = new Set<number>();
+  let maxServerId = 0;
+
+  for (const m of prev) {
+    const sid = extractServerId(m);
+    if (sid > 0) {
+      seenServerIds.add(sid);
+      if (sid > maxServerId) maxServerId = sid;
+    }
+  }
+
+  const addedAssistant: WebChatMessage[] = [];
+  for (const srvMsg of incoming) {
+    const srvId = extractServerId(srvMsg);
+    if (srvId > maxServerId) maxServerId = srvId;
+    if ((srvId > 0 && seenServerIds.has(srvId)) || seenIds.has(srvMsg.id)) {
+      continue;
+    }
+
+    const searchFrom = Math.max(0, result.length - 8);
+    let matchedIdx = -1;
+    for (let i = result.length - 1; i >= searchFrom; i -= 1) {
+      const candidate = result[i];
+      if (extractServerId(candidate) > 0) continue;
+      if (
+        candidate.role === srvMsg.role &&
+        candidate.content.trim() === srvMsg.content.trim()
+      ) {
+        matchedIdx = i;
+        break;
+      }
+    }
+
+    if (matchedIdx >= 0) {
+      const existing = result[matchedIdx];
+      result[matchedIdx] = {
+        ...existing,
+        id: srvMsg.id,
+        serverId: srvId || existing.serverId,
+        metaTag: srvMsg.metaTag ?? existing.metaTag,
+        action: srvMsg.action ?? existing.action,
+      };
+      seenIds.add(srvMsg.id);
+      if (srvId > 0) seenServerIds.add(srvId);
+      continue;
+    }
+
+    result.push(srvMsg);
+    seenIds.add(srvMsg.id);
+    if (srvId > 0) seenServerIds.add(srvId);
+    if (srvMsg.role === 'assistant') {
+      addedAssistant.push(srvMsg);
+    }
+  }
+
+  return {
+    next: result.slice(-100),
+    addedAssistant,
+    maxServerId,
+  };
+}
 
 function formatNowHHMM(date: Date = new Date()): string {
   return date.toLocaleTimeString('zh-CN', {
@@ -174,6 +282,24 @@ export default function App() {
   const [focusWhisper, setFocusWhisper] = useState<string>(POMODORO_WHISPERS.idle);
   const [lingyuanAction, setLingyuanAction] = useState<LingyuanAction>('neutral');
   const [lingyuanEmotion, setLingyuanEmotion] = useState<EmotionSnapshot | null>(null);
+  const chatStorageKey = account
+    ? `lingyuan_web_chat_v1:${account.user.id}`
+    : 'lingyuan_web_chat_guest_v1';
+  const [chatMessages, setChatMessages] = useState<WebChatMessage[]>(() =>
+    readLocalChatMessages(chatStorageKey)
+  );
+  const [incomingPushVersion, setIncomingPushVersion] = useState(0);
+  const [workbenchUnread, setWorkbenchUnread] = useState(false);
+  const chatMessagesRef = useRef<WebChatMessage[]>(chatMessages);
+  chatMessagesRef.current = chatMessages;
+  const chatStorageKeyRef = useRef(chatStorageKey);
+  chatStorageKeyRef.current = chatStorageKey;
+  const lastChatServerIdRef = useRef(0);
+  const chatHistoryLoadedRef = useRef(false);
+  const chatPollInFlightRef = useRef(false);
+  const lastChatPollAtRef = useRef(0);
+  const activeLocationRef = useRef({ mode, activeSectionId });
+  activeLocationRef.current = { mode, activeSectionId };
   const secondsRef = useRef(secondsLeft);
   secondsRef.current = secondsLeft;
   const previousAccount = useRef(account);
@@ -556,6 +682,185 @@ export default function App() {
       }
     }
   }, []);
+
+  const handleChatMessagesChange = useCallback(
+    (updater: (prev: WebChatMessage[]) => WebChatMessage[]) => {
+      setChatMessages((prev) => {
+        const next = updater(prev).slice(-100);
+        writeLocalChatMessages(chatStorageKeyRef.current, next);
+        let maxId = lastChatServerIdRef.current;
+        for (const m of next) {
+          const sid = extractServerId(m);
+          if (sid > maxId) maxId = sid;
+        }
+        lastChatServerIdRef.current = maxId;
+        return next;
+      });
+    },
+    []
+  );
+
+  // 账号切换或登出时切换本机对话槽并重置增量游标
+  useEffect(() => {
+    const initial = readLocalChatMessages(chatStorageKey);
+    chatMessagesRef.current = initial;
+    setChatMessages(initial);
+    let maxId = 0;
+    for (const m of initial) {
+      const sid = extractServerId(m);
+      if (sid > maxId) maxId = sid;
+    }
+    lastChatServerIdRef.current = maxId;
+    chatHistoryLoadedRef.current = false;
+    chatPollInFlightRef.current = false;
+    lastChatPollAtRef.current = 0;
+    setWorkbenchUnread(false);
+  }, [chatStorageKey]);
+
+  // 进入 01 WORKBENCH 章节时自动清除未读到达提示点
+  useEffect(() => {
+    if (mode === 'scholar' && activeSectionId === 'workbench') {
+      setWorkbenchUnread(false);
+    }
+  }, [mode, activeSectionId]);
+
+  // 前台低频增量拉取：首屏与切回可见时用 after_id 无感同步零源主动搭话 / 提醒 / 轻语
+  useEffect(() => {
+    if (!account) return;
+    let cancelled = false;
+    const { loadChatHistory } = cloud;
+
+    const handleNewAssistantMessages = (
+      addedAssistant: WebChatMessage[],
+      allowDesktopNotify: boolean
+    ) => {
+      if (addedAssistant.length === 0) return;
+      setIncomingPushVersion((v) => v + 1);
+      const latestAssistant = addedAssistant[addedAssistant.length - 1];
+      if (latestAssistant.action) {
+        setLingyuanAction(latestAssistant.action);
+      }
+      const inWorkbench =
+        activeLocationRef.current.mode === 'scholar' &&
+        activeLocationRef.current.activeSectionId === 'workbench';
+      if (!inWorkbench) {
+        setWorkbenchUnread(true);
+      }
+      if (!allowDesktopNotify || !stateRef.current.notifyEnabled) return;
+      const pushMsgs = addedAssistant.filter(
+        (m) => m.metaTag === 'proactive' || m.metaTag === 'reminder' || m.metaTag === 'mutter'
+      );
+      if (pushMsgs.length === 0) return;
+      const latestPush = pushMsgs[pushMsgs.length - 1];
+      const title =
+        latestPush.metaTag === 'reminder'
+          ? '零源 · 定时提醒'
+          : latestPush.metaTag === 'mutter'
+            ? '零源 · 轻语'
+            : '零源发来新消息';
+      sendOptionalNotification(title, latestPush.content.slice(0, 120));
+    };
+
+    const runInitialLoad = async () => {
+      if (chatPollInFlightRef.current) return;
+      chatPollInFlightRef.current = true;
+      const hadCachedServerIds = chatMessagesRef.current.some((m) => extractServerId(m) > 0);
+      try {
+        const remote = await loadChatHistory(40);
+        if (cancelled || remote === null) return;
+        chatHistoryLoadedRef.current = true;
+        lastChatPollAtRef.current = Date.now();
+        const merged = mergeServerChatMessages(chatMessagesRef.current, remote);
+        const nextList = hadCachedServerIds ? merged.next : remote.slice(-100);
+        chatMessagesRef.current = nextList;
+        setChatMessages(nextList);
+        writeLocalChatMessages(chatStorageKey, nextList);
+        let maxId = merged.maxServerId;
+        for (const m of nextList) {
+          const sid = extractServerId(m);
+          if (sid > maxId) maxId = sid;
+        }
+        lastChatServerIdRef.current = maxId;
+
+        const latestAssistant = [...nextList].reverse().find((m) => m.role === 'assistant');
+        if (latestAssistant?.action) {
+          setLingyuanAction(latestAssistant.action);
+        }
+        if (hadCachedServerIds) {
+          const pushAdditions = merged.addedAssistant.filter(
+            (m) =>
+              m.metaTag === 'proactive' ||
+              m.metaTag === 'reminder' ||
+              m.metaTag === 'mutter'
+          );
+          if (pushAdditions.length > 0) {
+            handleNewAssistantMessages(pushAdditions, false);
+          }
+        }
+      } finally {
+        chatPollInFlightRef.current = false;
+      }
+    };
+
+    const pollIncremental = async (fromWake: boolean) => {
+      if (cancelled || document.visibilityState !== 'visible' || chatPollInFlightRef.current) {
+        return;
+      }
+      if (!chatHistoryLoadedRef.current) {
+        await runInitialLoad();
+        return;
+      }
+      const now = Date.now();
+      const minGap = fromWake ? CHAT_WAKE_THROTTLE_MS : CHAT_POLL_INTERVAL_MS - 1500;
+      if (now - lastChatPollAtRef.current < minGap) return;
+
+      chatPollInFlightRef.current = true;
+      lastChatPollAtRef.current = now;
+      try {
+        const remote = await loadChatHistory(40, lastChatServerIdRef.current);
+        if (cancelled || remote === null || remote.length === 0) return;
+        const merged = mergeServerChatMessages(chatMessagesRef.current, remote);
+        if (merged.maxServerId > lastChatServerIdRef.current) {
+          lastChatServerIdRef.current = merged.maxServerId;
+        }
+        if (
+          merged.next.length !== chatMessagesRef.current.length ||
+          merged.addedAssistant.length > 0 ||
+          merged.next.some((m, idx) => m !== chatMessagesRef.current[idx])
+        ) {
+          chatMessagesRef.current = merged.next;
+          setChatMessages(merged.next);
+          writeLocalChatMessages(chatStorageKey, merged.next);
+        }
+        handleNewAssistantMessages(merged.addedAssistant, true);
+      } finally {
+        chatPollInFlightRef.current = false;
+      }
+    };
+
+    void runInitialLoad();
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void pollIncremental(false);
+      }
+    }, CHAT_POLL_INTERVAL_MS);
+
+    const handleWake = () => {
+      if (document.visibilityState === 'visible') {
+        void pollIncremental(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleWake);
+    window.addEventListener('focus', handleWake);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleWake);
+      window.removeEventListener('focus', handleWake);
+    };
+  }, [account, chatStorageKey, cloud.loadChatHistory, sendOptionalNotification]);
 
   // 番茄钟每秒推进与阶段自然完成结算
   useEffect(() => {
@@ -1154,6 +1459,7 @@ export default function App() {
         hidden={!uiRevealed || (pureMode && (mode === 'scholar' ? activeSectionId === 'focus-stage' : overHeroMedia))}
         fullscreenSupported={fullscreenSupported}
         isFullscreen={isFullscreen}
+        scholarUnread={workbenchUnread}
         onChangeMode={handleChangeMode}
         onChangeTime={handleChangeTime}
         onChangeSound={changeUserSound}
@@ -1190,6 +1496,7 @@ export default function App() {
         overHeroMedia={mode === 'companion' && activeSectionId === 'top'}
         hidden={pureMode || menuOpen || immersiveOpen || prologueOpen}
         focusDimmed={mode === 'scholar' && timerRunning}
+        workbenchUnread={workbenchUnread}
         onNavigate={handleNavigate}
       />
 
@@ -1262,6 +1569,7 @@ export default function App() {
                   lingyuanEmotion={lingyuanEmotion}
                   timeOfDay={timeOfDay}
                   pureMode={pureMode}
+                  workbenchUnread={workbenchUnread}
                   scheme={scheme}
                   phase={phase}
                   cycleCompleted={cycleCompleted}
@@ -1300,11 +1608,10 @@ export default function App() {
                 <WorkbenchSection
                   key={'work-' + (account?.user.id ?? 'guest')}
                   userNickname={account?.user.nickname}
-                  chatStorageKey={
-                    account
-                      ? `lingyuan_web_chat_v1:${account.user.id}`
-                      : 'lingyuan_web_chat_guest_v1'
-                  }
+                  chatStorageKey={chatStorageKey}
+                  messages={chatMessages}
+                  onMessagesChange={handleChatMessagesChange}
+                  incomingPushVersion={incomingPushVersion}
                   onBreakdown={account ? cloud.breakdown : undefined}
                   onChat={account ? handleCloudChat : undefined}
                   onLoadChatHistory={account ? cloud.loadChatHistory : undefined}

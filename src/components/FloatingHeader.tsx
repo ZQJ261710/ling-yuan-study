@@ -23,6 +23,7 @@ interface FloatingHeaderProps {
   hidden?: boolean;
   fullscreenSupported: boolean;
   isFullscreen: boolean;
+  scholarUnread?: boolean;
   onChangeMode: (mode: StudyMode) => void;
   onChangeTime: (time: TimeOfDay, origin?: InkTransitionOrigin) => void;
   onChangeSound: (sound: AmbientSoundKey) => void;
@@ -50,6 +51,7 @@ export default function FloatingHeader({
   hidden = false,
   fullscreenSupported,
   isFullscreen,
+  scholarUnread = false,
   onChangeMode,
   onChangeTime,
   onChangeSound,
@@ -161,6 +163,15 @@ export default function FloatingHeader({
                 }`}
               >
                 {view === 'companion' ? '日常陪伴' : '小小优等生'}
+                {view === 'scholar' && scholarUnread && (
+                  <span
+                    data-unread-dot="header"
+                    aria-label="工作台有新消息"
+                    className={`ml-1.5 inline-block h-1.5 w-1.5 rotate-45 align-middle ${
+                      isDarkSurface ? 'bg-[#A8E4FF]' : 'bg-cobalt'
+                    }`}
+                  />
+                )}
                 {mode === view && (
                   <motion.span
                     layoutId="header-mode-line"

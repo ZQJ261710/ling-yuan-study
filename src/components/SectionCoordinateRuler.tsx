@@ -14,6 +14,7 @@ interface SectionCoordinateRulerProps {
   overHeroMedia?: boolean;
   hidden: boolean;
   focusDimmed?: boolean;
+  workbenchUnread?: boolean;
   onNavigate: (id: SectionId, view: StudyMode) => void;
 }
 
@@ -26,6 +27,7 @@ export default function SectionCoordinateRuler({
   overHeroMedia = false,
   hidden,
   focusDimmed = false,
+  workbenchUnread = false,
   onNavigate,
 }: SectionCoordinateRulerProps) {
   if (hidden) return null;
@@ -47,18 +49,30 @@ export default function SectionCoordinateRuler({
       <nav aria-label="快捷章节跳转" className="flex flex-col items-end">
         {sections.map((sec) => {
           const active = sec.id === current.id;
+          const showUnread = mode === 'scholar' && sec.id === 'workbench' && workbenchUnread;
           return (
             <button
               key={`${mode}-${sec.id}`}
               type="button"
               onClick={() => onNavigate(sec.id, sec.view)}
               aria-current={active ? 'location' : undefined}
-              aria-label={`前往 ${sec.index} ${sec.zhTitle}`}
+              aria-label={`前往 ${sec.index} ${sec.zhTitle}${showUnread ? '（有新消息）' : ''}`}
               className="group relative flex h-9 w-11 items-center justify-end gap-1.5 text-right"
             >
               <span className="pointer-events-none absolute right-full top-1/2 mr-2.5 -translate-y-1/2 whitespace-nowrap border border-hairline-strong bg-canvas px-2.5 py-1 font-mincho text-[11.5px] tracking-[0.12em] text-ink opacity-0 shadow-sm transition-opacity duration-200 [text-shadow:none] group-hover:opacity-100 group-focus-visible:opacity-100">
                 {sec.index} · {sec.zhTitle}
               </span>
+              {showUnread && (
+                <span
+                  data-unread-dot="ruler"
+                  aria-hidden="true"
+                  className={
+                    overHeroMedia
+                      ? 'h-1.5 w-1.5 shrink-0 rotate-45 bg-[#A8E4FF]'
+                      : 'h-1.5 w-1.5 shrink-0 rotate-45 bg-cobalt'
+                  }
+                />
+              )}
               <span
                 className={`font-mono text-[11.5px] tracking-[0.12em] transition-colors ${
                   active

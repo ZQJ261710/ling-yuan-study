@@ -6,7 +6,9 @@ import asyncio
 import contextlib
 import json
 import logging
+from collections import deque
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -23,6 +25,27 @@ DEVICE_ID = "lingyuan-web"
 DEVICE_NAME = "零源学习工作台"
 DEVICE_TYPE = "web_study_workbench"
 PLATFORM = "web"
+
+WS_TOPICS = ("device_invoke", "proactive_message", "reminder_fired", "sleep_mutter")
+PUSH_EVENT_META = {
+    "proactive_message": "proactive",
+    "reminder_fired": "reminder",
+    "sleep_mutter": "mutter",
+}
+_VALID_ACTIONS = frozenset(
+    {
+        "neutral",
+        "happy",
+        "angry",
+        "tsundere",
+        "sleepy",
+        "shy",
+        "sad",
+        "surprised",
+        "thinking",
+        "sleep",
+    }
+)
 
 CAPABILITIES: list[dict[str, Any]] = [
     {
@@ -226,7 +249,7 @@ def _build_ws_url(base_url: str, yui_user_id: str) -> str:
             "user_id": yui_user_id,
             "channel": "lingyuan_study",
             "device_id": DEVICE_ID,
-            "topics": "device_invoke",
+            "topics": ",".join(WS_TOPICS),
         }
     )
     return f"{ws_base}/v1/ws?{query}"
@@ -621,6 +644,9 @@ class _UserBridge:
         self.registered_event = asyncio.Event()
         self._stop = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
+        self._seen_push_order: deque[str] = deque(maxlen=256)
+        self._seen_push_keys: set[str] = set()
+        self._push_persist_lock = asyncio.Lock()
 
     def start(self) -> None:
         if self._task is None or self._task.done():
@@ -736,8 +762,16 @@ class _UserBridge:
             elif msg_type == "capabilities_registered":
                 self.online = True
                 self.registered_event.set()
+                _LOGGER.info(
+                    "Yui WS registered user=%s device=%s topics=%s",
+                    self.yui_user_id,
+                    DEVICE_ID,
+                    ",".join(WS_TOPICS),
+                )
             elif msg_type == "device_invoke":
                 asyncio.create_task(self._handle_device_invoke(msg, _send_json))
+            elif msg_type in PUSH_EVENT_META:
+                asyncio.create_task(self._handle_push_event(msg_type, msg))
             elif msg_type == "error":
                 _LOGGER.debug(
                     "Yui WS error frame for user=%s: %s",
@@ -746,6 +780,102 @@ class _UserBridge:
                 )
 
         return True
+
+    def _remember_push_key(self, key: str) -> bool:
+        """Record push dedup key in bounded LRU; return False if already seen."""
+        if not key:
+            return True
+        if key in self._seen_push_keys:
+            return False
+        if len(self._seen_push_order) == self._seen_push_order.maxlen:
+            evicted = self._seen_push_order.popleft()
+            self._seen_push_keys.discard(evicted)
+        self._seen_push_order.append(key)
+        self._seen_push_keys.add(key)
+        return True
+
+    async def _handle_push_event(self, msg_type: str, msg: dict[str, Any]) -> None:
+        self.touch()
+        target_user = str(msg.get("user_id") or "").strip()
+        if target_user and target_user != self.yui_user_id:
+            _LOGGER.debug(
+                "Ignored cross-user WS push event=%s target=%s expected=%s",
+                msg_type,
+                target_user,
+                self.yui_user_id,
+            )
+            return
+
+        payload = msg.get("payload") if isinstance(msg.get("payload"), dict) else {}
+        event_id = str(msg.get("event_id") or "").strip()
+        dedup_key = f"ev:{event_id}" if event_id else ""
+        if not dedup_key:
+            raw_mid = payload.get("message_id")
+            if raw_mid is not None and str(raw_mid).strip():
+                dedup_key = f"msg:{msg_type}:{str(raw_mid).strip()}"
+
+        if dedup_key and not self._remember_push_key(dedup_key):
+            return
+
+        async with self._push_persist_lock:
+            await asyncio.to_thread(self._persist_push_message_sync, msg_type, msg, dedup_key)
+
+    def _persist_push_message_sync(
+        self, msg_type: str, msg: dict[str, Any], dedup_key: str
+    ) -> None:
+        meta_tag = PUSH_EVENT_META.get(msg_type)
+        if not meta_tag:
+            return
+        payload = msg.get("payload") if isinstance(msg.get("payload"), dict) else {}
+        raw_text = str(payload.get("reply") or payload.get("text") or "").strip()
+        if not raw_text and isinstance(payload.get("reminder"), dict):
+            raw_text = str(
+                payload["reminder"].get("title") or payload["reminder"].get("text") or ""
+            ).strip()
+        if not raw_text:
+            return
+        text = raw_text[:2000]
+
+        raw_action = str(payload.get("action") or "neutral").strip().lower()
+        action = raw_action if raw_action in _VALID_ACTIONS else "neutral"
+
+        now_dt = datetime.now(timezone.utc)
+        now_iso = now_dt.isoformat(timespec="seconds")
+        cutoff_iso = (now_dt - timedelta(seconds=120)).isoformat(timespec="seconds")
+
+        with db(True) as c:
+            if dedup_key:
+                seen_row = c.execute(
+                    """SELECT 1 FROM web_chat_messages
+                       WHERE user_id=? AND source_event_id=? LIMIT 1""",
+                    (self.local_uid, dedup_key),
+                ).fetchone()
+                if seen_row:
+                    return
+
+            dup_row = c.execute(
+                """SELECT 1 FROM web_chat_messages
+                   WHERE user_id=? AND role='assistant' AND meta_tag=? AND content=?
+                     AND created_at >= ?
+                   LIMIT 1""",
+                (self.local_uid, meta_tag, text, cutoff_iso),
+            ).fetchone()
+            if dup_row:
+                return
+
+            c.execute(
+                """INSERT INTO web_chat_messages(
+                       user_id, role, content, meta_tag, action, source_event_id, created_at
+                   ) VALUES(?, 'assistant', ?, ?, ?, ?, ?)""",
+                (self.local_uid, text, meta_tag, action, dedup_key, now_iso),
+            )
+            c.execute(
+                """DELETE FROM web_chat_messages
+                   WHERE user_id=? AND id NOT IN (
+                       SELECT id FROM web_chat_messages WHERE user_id=? ORDER BY id DESC LIMIT 100
+                   )""",
+                (self.local_uid, self.local_uid),
+            )
 
     async def _handle_device_invoke(self, msg: dict[str, Any], send_json: Any) -> None:
         self.touch()
